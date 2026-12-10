@@ -1,5 +1,5 @@
-Any contribution that you make to this repository will
-be under the Apache 2 License, as dictated by that
+ 你对这个寄存器的任何贡献
+依据Apache 2 许可证,
 [license](http://www.apache.org/licenses/LICENSE-2.0.html):
 
 ~~~

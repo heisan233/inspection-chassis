@@ -1,30 +1,33 @@
-> ROS2 Fork repo maintainer: [Ericsiii](https://github.com/Ericsii)
+> ROS2 叉重力维护者: [Ericsiii](https://github.com/Ericsii)
 
-## Related Works and Extended Application
+<a id="related-works-and-extended-application"></a>
+## 相关著作和扩展应用
 
-**SLAM:**
+**SLAM :**
 
-1. [ikd-Tree](https://github.com/hku-mars/ikd-Tree): A state-of-art dynamic KD-Tree for 3D kNN search.
-2. [R2LIVE](https://github.com/hku-mars/r2live): A high-precision LiDAR-inertial-Vision fusion work using FAST-LIO as LiDAR-inertial front-end.
-3. [LI_Init](https://github.com/hku-mars/LiDAR_IMU_Init): A robust, real-time LiDAR-IMU extrinsic initialization and synchronization package..
-4. [FAST-LIO-LOCALIZATION](https://github.com/HViktorTsoi/FAST_LIO_LOCALIZATION): The integration of FAST-LIO with **Re-localization** function module.
+1. [ikd-Tree](https://github.com/hku-mars/ikd-Tree): 最新动态 KD- 3D的调味料 kNN 搜索。 搜索。
+2. [R2LIVE](https://github.com/hku-mars/r2live):高精度LiDAR-惰性-视觉聚变工作,使用 FAST - LIO 作为LiDAR-惰性前端.
+3. [LI_Init](https://github.com/hku-mars/LiDAR_IMU_Init):一个坚固的,实时的LiDAR- IMU extrinsic初始化和同步包.
+4. [FAST-LIO-LOCALIZATION](https://github.com/HViktorTsoi/FAST_LIO_LOCALIZATION): 一体化 FAST-LIO 与 **Re-localization** 函数模块。
 
-**Control and Plan:**
+**控制和计划:**
 
-1. [IKFOM](https://github.com/hku-mars/IKFoM): A Toolbox for fast and high-precision on-manifold Kalman filter.
-2. [UAV Avoiding Dynamic Obstacles](https://github.com/hku-mars/dyn_small_obs_avoidance): One of the implementation of FAST-LIO in robot's planning.
-3. [UGV Demo](https://www.youtube.com/watch?v=wikgrQbE6Cs): Model Predictive Control for Trajectory Tracking on Differentiable Manifolds.
-4. [Bubble Planner](https://arxiv.org/abs/2202.12177): Planning High-speed Smooth Quadrotor Trajectories using Receding Corridors.
+1. [IKFOM](https://github.com/hku-mars/IKFoM):用于快速和高精度的马尼弗尔·卡尔曼滤波器的工具箱.
+2. [UAV Avoiding Dynamic Obstacles](https://github.com/hku-mars/dyn_small_obs_avoidance): 执行 FAST-LIO  在机器人的计划。
+3. [UGV Demo](https://www.youtube.com/watch?v=wikgrQbE6Cs): 不同马尼弗斯上轨迹跟踪的模型预测控制.
+4. [Bubble Planner](https://arxiv.org/abs/2202.12177): 利用退位走廊规划高速平滑四方轨道.
 
 <!-- 10. [**FAST-LIVO**](https://github.com/hku-mars/FAST-LIVO): Fast and Tightly-coupled Sparse-Direct LiDAR-Inertial-Visual Odometry. -->
 
-## FAST-LIO
-**FAST-LIO** (Fast LiDAR-Inertial Odometry) is a computationally efficient and robust LiDAR-inertial odometry package. It fuses LiDAR feature points with IMU data using a tightly-coupled iterated extended Kalman filter to allow robust navigation in fast-motion, noisy or cluttered environments where degeneration occurs. Our package address many key issues:
-1. Fast iterated Kalman filter for odometry optimization;
-2. Automaticaly initialized at most steady environments;
-3. Parallel KD-Tree Search to decrease the computation;
+<a id="fast-lio"></a>
+## FAST - LIO
+**FAST - LIO** (Fast LiDAR-Intertial Odometry)是一个计算效率高且坚固的LiDAR-intertial odometry软件包,它将LiDAR的特征点与 IMU 数据使用紧密连接的扩展卡尔曼过滤器,以便在发生退化的快速、吵闹或杂乱的环境中进行强力导航。
+1. 快速迭代的Kalman滤波器,用于优化偏振仪;
+2.  在最稳定的环境中自动初始化;
+3. 平行 KD- 进行搜索以减少计算;
 
-## FAST-LIO 2.0 (2021-07-05 Update)
+<a id="fast-lio-20-2021-07-05-update"></a>
+## FAST-LIO 2.0 (2021-07-05 更新) .
 <!-- ![image](doc/real_experiment2.gif) -->
 <!-- [![Watch the video](doc/real_exp_2.png)](https://youtu.be/2OvjGnxszf8) -->
 <div align="left">
@@ -32,21 +35,21 @@
 <img src="doc/ulhkwh_fastlio.gif" width = 49.6% >
 </div>
 
-**Related video:**  [FAST-LIO2](https://youtu.be/2OvjGnxszf8),  [FAST-LIO1](https://youtu.be/iYCY6T79oNU)
+**相关视频 :**  [FAST-LIO2](https://youtu.be/2OvjGnxszf8),  [FAST-LIO1](https://youtu.be/iYCY6T79oNU)
 
 **Pipeline:**
 <div align="center">
 <img src="doc/overview_fastlio2.svg" width=99% />
 </div>
 
-**New Features:**
-1. Incremental mapping using [ikd-Tree](https://github.com/hku-mars/ikd-Tree), achieve faster speed and over 100Hz LiDAR rate.
-2. Direct odometry (scan to map) on Raw LiDAR points (feature extraction can be disabled), achieving better accuracy.
-3. Since no requirements for feature extraction, FAST-LIO2 can support many types of LiDAR including spinning (Velodyne, Ouster) and solid-state (Livox Avia, Horizon, MID-70) LiDARs, and can be easily extended to support more LiDARs.
-4. Support external IMU.
-5. Support ARM-based platforms including Khadas VIM3, Nivida TX2, Raspberry Pi 4B(8G RAM).
+** 新特性 :**
+1. 使用递增绘图 [ikd-Tree](https://github.com/hku-mars/ikd-Tree),实现更快的速度和超过100赫兹的LiDAR速率.
+2.  在Raw LiDAR 点上直接测量(扫描成映射)(feature 提取可以被禁用),实现更好的准确性.
+3.  由于对特征提取没有要求, FAST - LIO2 可以支持许多类型的LiDAR,包括旋转(Velodyne,Ouster)和固态(Livox Avia, Horizon, MID -70)LiDARs,并且可以很容易地扩展支持更多的LiDARs.
+4. 对外支援 IMU .
+5. 支助 ARM- 包括Khadas在内的基于平台 VIM3,尼维达 TX2树莓 Pi 4B(8G) RAM).
 
-**Related papers**: 
+**相关文件**:
 
 [FAST-LIO2: Fast Direct LiDAR-inertial Odometry](doc/Fast_LIO_2.pdf)
 
@@ -61,31 +64,35 @@
     <img src="doc/results/HKU_MB_001.png" width = 49% >
 </div> -->
 
-## 1. Prerequisites
-### 1.1 **Ubuntu** and **ROS**
-**Ubuntu >= 20.04**
+<a id="1-prerequisites"></a>
+## 1. 先决条件
+<a id="11-ubuntu-and-ros"></a>
+### 1.1 **Ubuntu** 和 **ROS**
+**Ubuntu  ⁇   20.04  .**
 
-The **default from apt** PCL and Eigen is enough for FAST-LIO to work normally.
+The ** 从 apt 默认** PCL 爱根就足够了 FAST-LIO 正常工作时。
 
-ROS >= Foxy (Recommend to use ROS-Humble). [ROS Installation](https://docs.ros.org/en/humble/Installation.html)
+ROS 2 最低版本为 Foxy，上游建议使用 Humble。[ROS 2 安装说明](https://docs.ros.org/en/humble/Installation.html)
 
-### 1.2. **PCL && Eigen**
-PCL    >= 1.8,   Follow [PCL Installation](https://pointclouds.org/downloads/#linux).
+<a id="12-pcl--eigen"></a>
+### 1.2. **PCL 爱根 爱根**
+PCL 最低版本为 1.8。[PCL 安装说明](https://pointclouds.org/downloads/#linux)
 
-Eigen  >= 3.3.4, Follow [Eigen Installation](http://eigen.tuxfamily.org/index.php?title=Main_Page).
+Eigen 最低版本为 3.3.4。[Eigen 安装说明](http://eigen.tuxfamily.org/index.php?title=Main_Page)
 
 ### <span id="1.3">1.3. **livox_ros_driver2**</span>
 Follow [livox_ros_driver2 Installation](https://github.com/Livox-SDK/livox_ros_driver2).
 
-You can also use the one I modified [livox_ros_driver2](https://github.com/Ericsii/livox_ros_driver2/tree/feature/use-standard-unit)
+ 你也可以使用我修改过的 [livox_ros_driver2](https://github.com/Ericsii/livox_ros_driver2/tree/feature/use-standard-unit)
 
-*Remarks:*
-- Since the FAST-LIO must support Livox serials LiDAR firstly, so the **livox_ros_driver** must be installed and **sourced** before run any FAST-LIO launch file.
-- How to source? The easiest way is add the line ``` source $Livox_ros_driver_dir$/devel/setup.bash ``` to the end of file ``` ~/.bashrc ```, where ``` $Livox_ros_driver_dir$ ``` is the directory of the livox ros driver workspace (should be the ``` ws_livox ``` directory if you completely followed the livox official document).
+ * 说明:*
+- 运行 FAST-LIO 启动文件前，先安装 Livox ROS 驱动并加载其工作区环境。
+- 如何源头? 最简单的方式是添加行 ``` source $Livox_ros_driver_dir$/devel/setup.bash ``` 转到文件末尾 ``` ~/.bashrc ```中,从何处 ``` $Livox_ros_driver_dir$ ```  是livox ros 驱动工作空间的目录( 应该是 ``` ws_livox ```  目录,如果您完全遵循livox官方文档的话。
 
 
-## 2. Build
-Clone the repository and colcon build:
+<a id="2-build"></a>
+## 2. 建设
+克隆存储器和折叠器 :
 
 ```bash
     cd <ros2_ws>/src # cd into a ros2 workspace folder
@@ -95,8 +102,8 @@ Clone the repository and colcon build:
     colcon build --symlink-install
     . ./install/setup.bash # use setup.zsh if use zsh
 ```
-- **Remember to source the livox_ros_driver before build (follow [1.3 livox_ros_driver](#1.3))**
-- If you want to use a custom build of PCL, add the following line to ~/.bashrc
+- **记住要源 livox_ros_driver 建构前( 遵循 [1.3 livox_ros_driver](#1.3))**
+-  如果您想要使用 PCL 的自定义构建,请在 ~/.bashrc 中添加以下一行
 ```export PCL_ROOT={CUSTOM_PCL_PATH}```
 ## 3. Directly run
 Noted:
@@ -172,22 +179,24 @@ ros2 bag play <your_bag_dir>
 
 ```
 
-### 4.2 Velodyne HDL-32E Rosbag
+<a id="42-velodyne-hdl-32e-rosbag"></a>
+### 4.2  维洛德内  HDL  - 32E 罗斯巴格
 
-**NCLT Dataset**: Original bin file can be found [here](http://robots.engin.umich.edu/nclt/).
+**NCLT  数据集**: 找到原始本文件 [here](http://robots.engin.umich.edu/nclt/).
 
-We produce [Rosbag Files](https://drive.google.com/drive/folders/1VBK5idI1oyW0GC_I_Hxh63aqam3nocNK?usp=sharing) and [a python script](https://drive.google.com/file/d/1leh7DxbHx29DyS1NJkvEfeNJoccxH7XM/view) to generate Rosbag files: ```python3 sensordata_to_rosbag_fastlio.py bin_file_dir bag_name.bag```**!!!This ros1 bag should be convert to ros2!!!** To convert ros1 bag to ros2 bag, please follow the documentation [Convert rosbag versions](https://ternaris.gitlab.io/rosbags/topics/convert.html)
-    
+ 我们生产 [Rosbag Files](https://drive.google.com/drive/folders/1VBK5idI1oyW0GC_I_Hxh63aqam3nocNK?usp=sharing) 和 [a python script](https://drive.google.com/file/d/1leh7DxbHx29DyS1NJkvEfeNJoccxH7XM/view) 生成 Rosbag 文件 : ```python3 sensordata_to_rosbag_fastlio.py bin_file_dir bag_name.bag```** 这袋罗斯一号应该转换成罗斯二号!**  要将 ros1 袋转换为 ros2 袋, 请跟随文档 [Convert rosbag versions](https://ternaris.gitlab.io/rosbags/topics/convert.html)
+
 Run:
 ```
 roslaunch fast_lio mapping_velodyne.launch
 rosbag play YOUR_DOWNLOADED.bag
 ```
 
-## 5.Implementation on UAV
-In order to validate the robustness and computational efficiency of FAST-LIO in actual mobile robots, we build a small-scale quadrotor which can carry a Livox Avia LiDAR with 70 degree FoV and a DJI Manifold 2-C onboard computer with a 1.8 GHz Intel i7-8550U CPU and 8 G RAM, as shown in below.
+<a id="5implementation-on-uav"></a>
+## 5.Implementation 打开 UAV
+以验证其稳健性和计算效率 FAST-LIO  在实际的移动机器人中,我们建造一个小型的四重奏,可以搭载一个Livox Avia LiDAR, 70度的FOV和1度的FOV. DJI 机载计算机的操纵器 2-C 1.8 GHz 英特尔 i7-8550U CPU 和8个G RAM,如下文所示。
 
-The main structure of this UAV is 3d printed (Aluminum or PLA), the .stl file will be open-sourced in the future.
+ 这主要结构 UAV 3d 打印(铝或 PLA),未来.stl文件将开源.
 
 <div align="center">
     <img src="doc/uav01.jpg" width=40.5% >
@@ -196,4 +205,4 @@ The main structure of this UAV is 3d printed (Aluminum or PLA), the .stl file wi
 
 ## 6.Acknowledgments
 
-Thanks for LOAM(J. Zhang and S. Singh. LOAM: Lidar Odometry and Mapping in Real-time), [Livox_Mapping](https://github.com/Livox-SDK/livox_mapping), [LINS](https://github.com/ChaoqinRobotics/LINS---LiDAR-inertial-SLAM) and [Loam_Livox](https://github.com/hku-mars/loam_livox).
+ 谢谢 LOAM(J.张和S. Singh. LOAM: Lidar Odometry and Maging in Real-time), 互联网档案馆的存档,存档日期2014-03-02. : Lidar Odometry and Magazine in Real-time,. [Livox_Mapping](https://github.com/Livox-SDK/livox_mapping), [LINS](https://github.com/ChaoqinRobotics/LINS---LiDAR-inertial-SLAM) 和 [Loam_Livox](https://github.com/hku-mars/loam_livox).

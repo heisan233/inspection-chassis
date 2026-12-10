@@ -1,12 +1,13 @@
-Adapt to ROS2 foxy.
+适应 ROS2 狐狸.
 
 
 
 #### Install
 
-Get the code:
+获取代码 :
 
-    # open a new terminal 
+<a id="open-a-new-terminal"></a>
+    # 打开新终端
     cd serial
     mkdir build
 
@@ -20,7 +21,7 @@ Install:
 
     sudo make install
 
-**like this**:
+**像这样**:
 
 <img title="" src="file:///home/lee/serial/images/install_Serial_ubuntu.png" alt="" data-align="inline">
 
@@ -36,9 +37,10 @@ Install:
 
 本共 ROS Package 修改来自：
 
-### License
+<a id="license"></a>
+### 许可证
 
-The MIT License
+电话 MIT 许可证
 
 Copyright (c) 2012 William Woodall, John Harrison
 

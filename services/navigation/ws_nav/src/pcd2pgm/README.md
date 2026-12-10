@@ -10,7 +10,8 @@
 |:-:|:-:|
 |![pcd](.docs/pcd.png)|![pgm](.docs/pgm.png)|
 
-## 1. Overview
+<a id="1-overview"></a>
+## 1. 概览
 
 - 读取指定的 `.pcd` 文件
 
@@ -22,14 +23,17 @@
 
 - 将转换后的地图发布到指定 ROS 话题上
 
-## 2. Quick Start
+<a id="2-quick-start"></a>
+## 2. 快速启动
 
-### 2.1 Setup Environment
+<a id="21-setup-environment"></a>
+### 2.1 设置环境
 
 - Ubuntu 22.04
-- ROS: [Humble](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html)
+- ROS : [Humble](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html)
 
-### 2.2 Create Workspace
+<a id="22-create-workspace"></a>
+### 2.2 创建工作空间
 
 ```bash
 mkdir -p ~/ros_ws
@@ -40,7 +44,8 @@ cd ~/ros_ws
 git clone https://github.com/LihanChen2004/pcd2pgm.git
 ```
 
-### 2.3 Build
+<a id="23-build"></a>
+### 2.3 构建
 
 ```bash
 rosdep install -r --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y
@@ -50,7 +55,8 @@ rosdep install -r --from-paths src --ignore-src --rosdistro $ROS_DISTRO -y
 colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=release
 ```
 
-### 2.4 Running
+<a id="24-running"></a>
+### 2.4 运行
 
 启动 pcd2pgm 节点，可在 RViz 中预览滤波后点云和栅格地图：
 

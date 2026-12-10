@@ -3,20 +3,23 @@
 [![DOI](https://zenodo.org/badge/491930126.svg)](https://zenodo.org/badge/latestdoi/491930126)
 [![Build](https://github.com/ICube-Robotics/ethercat_driver_ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/ICube-Robotics/ethercat_driver_ros2/actions/workflows/ci.yml)
 
-Implementation of a `Hardware Interface` for simple Ethercat module integration with [`ros2_control`](https://github.com/ros-controls/ros2_control) and building upon [IgH EtherCAT Master for Linux](https://etherlab.org/en/ethercat/).
+`ethercat_driver_ros2` 基于 [Linux 的 IgH EtherCAT 主站](https://etherlab.org/en/ethercat/)，为 [`ros2_control`](https://github.com/ros-controls/ros2_control) 提供接入 EtherCAT 模块的硬件接口。
 
-## About
-[EtherCAT](https://www.ethercat.org/default.htm) provides applications with the capacity of reliable, real-time communication between systems and is therefore a common industrial standard. In order to simplify the development/deployment of new application using EtherCAT modules, the `ethercat_driver` allows to combine them with [`ros2_control`](https://github.com/ros-controls/ros2_control). This driver proposes a generic ways to parametrise and assemble `Hardware Interfaces` based on EtherCAT modules that can be defined using parameter files.
+<a id="about"></a>
+## 简介
 
-**For more information, please check the [documentation](https://ICube-Robotics.github.io/ethercat_driver_ros2/).**
+[EtherCAT](https://www.ethercat.org/default.htm) 是工业实时通信标准。本驱动通过参数文件描述 EtherCAT 从站模块，并根据配置组装 `ros2_control` 所需的硬件接口。安装、使用和插件开发见 [上游文档](https://ICube-Robotics.github.io/ethercat_driver_ros2/)。
 
-## Acknowledgments
-Parts of the driver are based on the implementation of [`SimplECAT`](https://bitbucket.org/bsoe/simplecat/src/master/).
+<a id="acknowledgments"></a>
+## 致谢
 
-## Contacts ##
+驱动的部分实现基于 [`SimplECAT`](https://bitbucket.org/bsoe/simplecat/src/master/)。
+
+<a id="contacts"></a>
+## 联系方式
 ![icube](https://icube.unistra.fr/fileadmin/templates/DUN/icube/images/logo.png)
 
-[ICube Laboratory](https://icube.unistra.fr), [University of Strasbourg](https://www.unistra.fr/), France
+[ICube 实验室](https://icube.unistra.fr), [斯特拉斯堡大学](https://www.unistra.fr/)，法国
 
 __Manuel Yguel:__ [yguel@unistra.fr](mailto:yguel@unistra.fr)
 

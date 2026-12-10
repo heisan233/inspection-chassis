@@ -1,17 +1,17 @@
-Creating a new device driver
+创建新设备驱动程序
 ============================
 
-Creating a new device driver to work with the :code:`ethercat_driver_ros2` is fairly easy. You should do this if you need to create a driver for a specific device or a specific device profile that is not yet supported. If you create a driver for a device profile we are happy to integrate the package into this repository - simply create a PR.
+创建新设备驱动程序以配合 :code:`ethercat_driver_ros2` 相当容易。 如果您需要为一个特定的设备创建驱动程序, 或者为尚未支持的特定设备配置文件创建驱动程序, 您应该这样做。 如果您为设备配置文件创建驱动程序, 我们很乐意将软件包整合到此寄存器中 — 只需创建  PR。
 
-What you need to do
+做你该做的
 -------------------
 
-To create a dedicated driver for an EtherCAT module, you need to create a new package containing the module driver plugin and register it so that it can be called by the :code:`ethercat_driver_ros2`.
+要为 EtherCAT 模块创建专用驱动程序, 您需要创建包含模块驱动程序插件的新软件包, 并注册它, 以便它能被调用。 :code:`ethercat_driver_ros2`.
 
-How to do it
+怎样做?
 ------------
 
-Create a package
+创建软件包
 ~~~~~~~~~~~~~~~~
 
 Create a new package using the standard ros2 pkg commands. Make sure you add the following dependencies:
@@ -22,7 +22,7 @@ Create a new package using the standard ros2 pkg commands. Make sure you add the
 Create your plugin class
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-To be loaded by the :code:`ethercat_driver_ros2`, the new module plugin needs to inherit from the :code:`EcSlave` class and implement some of its virtual functions. To do so create in your package :code:`src` folder a new file :code:`my_ec_device_driver.cpp`:
+被装入 :code:`ethercat_driver_ros2`,则新模块插件需要继承 :code:`EcSlave` 分类并执行其中的一些虚拟功能。要这样做,请在软件包中创建 :code:`src` 文件夹新文件 :code:`my_ec_device_driver.cpp`:
 
 .. code-block:: cpp
 

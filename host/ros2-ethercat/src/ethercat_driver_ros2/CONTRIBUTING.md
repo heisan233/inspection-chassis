@@ -1,59 +1,63 @@
-# Contributing Guidelines
-Thank you for your interest in contributing to `ethercat_driver_ros2`. Whether it's a bug report, new feature, correction, or additional documentation, we greatly value feedback and contributions from the community.
+<a id="contributing-guidelines"></a>
+# 贡献准则
+感谢您对促进 `ethercat_driver_ros2`无论是错误报告,新特性,修正,还是其他文件,我们都非常珍视社区的反馈和贡献.
 
-Please read through this document before submitting any issues or pull requests to ensure we have all the necessary information to effectively respond to your bug report or contribution.
+ 请通过本文件阅读,然后提交任何问题或提出请求,以确保我们掌握一切必要信息,对您的错误报告或意见作出有效反应。
 
 
-## Reporting Bugs/Feature Requests
-We welcome you to use the GitHub issue tracker to report bugs or suggest features.
+<a id="reporting-bugsfeature-requests"></a>
+## 报告 Bugs/Feature 请求
+ 我们欢迎您使用 GitHub 问题跟踪器来报告错误或建议特性。
 
-When filing an issue, please check [existing open][issues], or [recently closed][closed-issues], issues to make sure somebody else hasn't already reported the issue.
+申请时,请检查 [existing open][issues],或 [recently closed][closed-issues]问题是为了确保别人还没有报告这个问题。
 
-Please try to include as much information as you can. Details like these are incredibly useful:
+ 请尽可能多地包含信息。 这样的细节非常有用 :
 
-* A reproducible test case or series of steps
-* The version of our code being used
-* Any modifications you've made relevant to the bug
-* Anything unusual about your environment or deployment
+*  可复制的测试案例或一系列步骤
+*  我们的代码版本正在使用
+*  你对错误所做的任何修改
+* 环境或部署方面的任何异常
 
-## Installation of pre-commit checks and hooks
-To accelerate the rate of development and to ensure that the code is formatted correctly, we use pre-commit checks and hooks. To install these, please follow the instructions below:
-  1. Install packages used to check the code:
+<a id="installation-of-pre-commit-checks-and-hooks"></a>
+## 安装承诺前检查和钩子
+ 为加快开发速度,确保代码格式正确,我们使用预先承诺的检查和钩子。安装这些检查和钩子,请遵循以下指示:
+  1. 安装用于检查代码的软件包 :
 ```bash
 $ sudo apt-get -y install clang-format-10 python3-autopep8 ament-cmake-uncrustify python3-ament-cpplint python3-ament-lint-cmake python3-ament-copyright
 $ pip install doc8
 ```
-  2. Install pre-commit: `pip install pre-commit`
-  3. Configure hook such that it runs on every commit: `pre-commit install`
+  2. 安装预承诺 : `pip install pre-commit`
+  3. 配置钩子, 使其运行在每次任务上 : `pre-commit install`
 
-You can run pre-commit manually on the repository to check if the code is formatted correctly.
-To do so, run `pre-commit run --all-files` in the root of the repository.
+ 您可以在寄存器上手动运行预承诺,以检查代码格式是否正确.
+ 要做到这一点,运行 `pre-commit run --all-files`  在寄存器的根部。
 
-## Contributing via Pull Requests
-Contributions via pull requests are much appreciated. Before sending us a pull request, please ensure that:
+<a id="contributing-via-pull-requests"></a>
+##  通过拉请求提供
+ 通过拉动请求提供的材料非常感谢。在向我们发出拉动请求之前,请确保:
 
-1. You are working against the latest source on the *main* branch.
-2. You check existing open, and recently merged, pull requests to make sure someone else hasn't addressed the problem already.
-3. You have used pre-commit checks to correct any formatting issues.
-4. You open an issue to discuss any significant work - we would hate for your time to be wasted.
+1.  您正在对“主 ” 分支上的最新消息源进行搜索。
+2.  你检查现有的开放, 最近合并, 拉请求 以确保别人还没有解决 这个问题。
+3.  您使用预承诺检查来纠正格式化问题。
+4.  你打开一个问题来讨论任何重要的工作 - 我们不希望你浪费时间。
 
-**NOTE:** For contributing to the documentation, contribute to the sphinx pages placed in the ethercat_driver_ros2/sphinx folder.
+**NOTE :** 协助编写文件,协助编写《公约》第22条所载狮身人面像的网页。 ethercat_driver_ros2/sphinx文件夹。
 
-To send us a pull request, please:
+ 请给我们一个拉拉请求:
 
-1. Fork the repository.
-2. Modify the source; please focus on the specific change you are contributing.
-  If you also reformat all the code, it will be hard for us to focus on your change.
-1. Ensure local tests pass.
-2. Commit to your fork using clear commit messages.
-3. Send a pull request, answering any default questions in the pull request interface.
-4. Pay attention to any automated CI failures reported in the pull request, and stay involved in the conversation.
+1. 叉宝藏.
+2. 修改源; 请关注您正在贡献的具体变化。
+   如果你也重新调整所有代码, 我们很难专注于你的改变。
+1.  确保通过当地考试。
+2. 以明确的承诺信息向您的叉子承诺。
+3. 发送拉动请求,回答拉动请求界面中的任何默认问题.
+4. 注意任何自动操作 CI  在拉力请求中报告失败,并保持参与对话.
 
-GitHub provides additional documentation on [forking a repository](https://help.github.com/articles/fork-a-repo/) and [creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
+GitHub 提供了更多关于 [forking a repository](https://help.github.com/articles/fork-a-repo/) 和 [creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
 
 
 ## Licensing
-Any contribution that you make to this repository will be under the Apache 2 License, as dictated by that [license](http://www.apache.org/licenses/LICENSE-2.0.html):
+ 您为此存储库所做的任何贡献都将依据Apache 2 许可证,根据该许可 [license](http://www.apache.org/licenses/LICENSE-2.0.html):
 
 ~~~
 5. Submission of Contributions. Unless You explicitly state otherwise,

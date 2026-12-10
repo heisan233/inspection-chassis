@@ -1,33 +1,33 @@
-Generic EtherCAT Slave configuration
+通用EtherCAT 从站配置
 ====================================
 
-Configuration options
+配置选项
 ---------------------
 
-The :code:`GenericEcSlave` allows to configure the following options in the :code:`slave_config` file:
+The :code:`GenericEcSlave` 允许在 :code:`slave_config` file:
 
 .. list-table::
   :widths: 15 35
   :header-rows: 1
 
-  * - Configuration flag
-    - Description
+  * - 配置旗帜
+    - 说明
   * - :code:`vendor_id`
-    - Vendor identification number in hexadecimal format :code:`0x...`.
+    - 十六进制格式的供应商识别号 :code:`0x...`.
   * - :code:`product_id`
-    - Product identification number in hexadecimal format :code:`0x...`.
+    - 十六进制格式的产品识别编号 :code:`0x...`.
   * - :code:`assign_activate`
-    - Distributed Clock Synchronization register in hexadecimal format :code:`0x...`. If not used remove or set to :code:`0x00`.
+    - 分布式时钟  十六进制格式的同步寄存器 :code:`0x...`。如果未使用,则删除或设置为 :code:`0x00`.
   * - :code:`sdo`
-    - SDO data to be transferred at drive startup for configuration purposes.
+    - SDO 数据在驱动器启动时为配置目的进行传输.
   * - :code:`tpdo`
-    - Transmit PDO mapping configuration.
+    - 传送 PDO 映射配置.
   * - :code:`rpdo`
-    - Receive PDO mapping configuration.
+    - 接收 PDO 映射配置.
   * - :code:`sm`
-    - Sync Manager configuration.
+    - 同步管理器配置。
 
-SDO configuration
+SDO 配置
 ~~~~~~~~~~~~~~~~~
 
 Service Data Objects (SDO) are used to setup the module at startup. This is done only one during the activation phase.
@@ -51,10 +51,10 @@ Each SDO has the following configuration flags:
 PDO mapping configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The :code:`tpdo` and :code:`rpdo` Process Data Object (PDO) mapping configurations can be composed of multiple PDO mappings.
-Each PDO mapping requires to specify its register :code:`index` and the configuration of the PDO Channels it is composed of.
+The :code:`tpdo` 和 :code:`rpdo` 处理数据对象( E)PDO绘图配置可以由多个部分组成 PDO 测绘学.
+每一 PDO 绘图需要指定其登记册 :code:`index` 以及由 PDO 频道组成的配置.
 
-PDO channel configuration
+PDO  频道配置
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Each PDO Channel has the following configuration flags:
@@ -101,25 +101,25 @@ Each PDO Channel has the following configuration flags:
 Sync Manager Configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-A SyncManager protects a DPRAM area from simultaneous access and thus ensures data consistency. For more information, refer to the `Synch Manager EtherCAT documentation <https://infosys.beckhoff.com/english.php?content=../content/1033/tc3_io_intro/4981170059.html&id=>`_.
-Sync Manager can be configured with the following options:
+同步管理器保护 DPRAM 区域不同时访问,从而确保数据的一致性。 `Synch Manager EtherCAT documentation <https://infosys.beckhoff.com/english.php?content=../content/1033/tc3_io_intro/4981170059.html&id=>`_.
+同步管理器可以配置以下选项:
 
 .. list-table::
   :widths: 15 35
   :header-rows: 1
 
-  * - Sync Manager flag
-    - Description
+  * - 同步管理器旗
+    - 说明
   * - :code:`index`
-    - Sync Manager index.
+    - 同步管理器索引。
   * - :code:`type`
-    - Sync Manager type. Can be either :code:`output` or :code:`input`.
+    - 同步管理器类型。 可以是任意一种 :code:`output` 或 :code:`input`.
   * - :code:`pdo`
-    - PDO to be mapped on the Sync Manager. Can be :code:`rpdo`, :code:`tpdo` or :code:`~` if empty.
+    - PDO  要映射到同步管理器上。可以 :code:`rpdo`, :code:`tpdo` 或 :code:`~`  如果空的话。
   * - :code:`watchdog`
-    - Enables Sync Manager Watchdog. Can be :code:`disable` or :code:`enable`.
+    - 启用同步管理器监视器。 可以是 :code:`disable` 或 :code:`enable`.
 
-.. note:: If :code:`sm` is not specified, the default Sync Manager configuration is :
+.. note:: If :code:`sm`  未指定,默认同步管理器配置为:
 
   .. code-block:: yaml
 
@@ -129,10 +129,10 @@ Sync Manager can be configured with the following options:
       - {index: 2, type: output, pdo: rpdo, watchdog: enable}
       - {index: 3, type: input, pdo: tpdo, watchdog: disable}
 
-Usage
+使用方法
 -----
 
-Example configuration for the Beckhoff EL3104 analog input module:
+Beckhoff 的示例配置 EL3104 模拟输入模块 :
 
 ..  code-block:: yaml
 
@@ -166,7 +166,7 @@ Example configuration for the Beckhoff EL3104 analog input module:
     - {index: 2, type: output, pdo: ~, watchdog: disable}
     - {index: 3, type: input, pdo: tpdo, watchdog: disable}
 
-Example configuration for the Beckhoff EL2008 digital output module using data type :code:`bool` with :code:`mask`:
+Beckhoff  EL2008  数字输出模块使用数据类型的示例配置 :code:`bool` 与 :code:`mask`:
 
 .. code-block:: yaml
 
@@ -201,9 +201,9 @@ Example configuration for the Beckhoff EL2008 digital output module using data t
   sm:  # Sync Manager
     - {index: 0, type: output, pdo: rpdo, watchdog: enable}
 
-.. note:: In this configuration only digital output 1 and 4 will be used and are therefore configured. The other channels are set up with the mandatory tags :code:`index`, :code:`sub_index` and :code:`type` to fill the data layout expected by the module.
+.. note::  在此配置中, 仅使用数字输出 1 和 4, 并因此进行配置。 其他的频道都设置了强制标记。 :code:`index`, :code:`sub_index` 和 :code:`type` 以填充模块预期的数据布局。
 
-This configuration can be used for controlling a :code:`gpio` component. Here is an example urdf for :code:`ros2_control` using this configuration together with the :code:`GenericEcSlave` plugin:
+此配置可用于控制 a :code:`gpio` 组件。这里是一个urdf 的示例 :code:`ros2_control` 使用此配置与 :code:`GenericEcSlave` plugin:
 
 .. code-block:: xml
 

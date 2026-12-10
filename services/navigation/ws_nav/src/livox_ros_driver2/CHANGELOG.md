@@ -1,60 +1,60 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+ 该项目的所有显着变化都将记录在本文件中。
 ## [1.2.5]
 ### Added
-- Support Mid-360s Lidar.
+- 支持中超360列车利达.
 
 ## [1.2.4]
 ### Fixed
-- Optimize framing performance
+- 优化框架性能
 
 ## [1.2.3]
 ### Fixed
-- Optimize framing logic and reduce CPU usage
-- Fixed some known issues
+- 优化框架逻辑并减少 CPU 使用量
+- 解决一些已知问题
 
 ## [1.2.1]
 ### Fixed
-- Fix offset time error regarding CustomMsg format message publishment.
+- 修正 CustomMsg 格式消息的发布时间错误。
 
 ## [1.2.0]
 ### Added
-- Revise the frame segmentation logic.
-- (Notice!!!) Add Timestamp to each point in Livox pointcloud2 (PointXYZRTLT) format. The PointXYZRTL format has been updated to PointXYZRTLT format. Compatibility needs to be considered.
+- 修改帧分割逻辑。
+- (Note!!) 在 Livox pointcloud2 (PointXYZRTLT) 格式中添加时间戳。 PointXYZRTL格式已经更新到PointXYZRTLT格式。 需要考虑兼容性。
 ### Fixed
-- Improve support for gPTP and GPS synchronizations.
+- 改进对 gPTP 和 GPS 同步的支持.
 
---- 
+---
 ## [1.1.3]
 ### Fixed
-- Improve performance when running in ROS2 Humble.
+- ROS2 Humble中运行时提高性能.
 
---- 
+---
 ## [1.1.2]
 ### Changed
-- Change publish frequency range to [0.5Hz, 10 Hz].
+- 将发布频率范围改为 0.5Hz ,10Hz].
 ### Fixed
-- Fix a high CPU-usage problem.
+- 修一个高点 CPU- 使用问题。
 
---- 
+---
 ## [1.1.1]
 ### Added
-- Offer valid line-number info in the point cloud data of MID-360 Lidar.
-- Enable IMU by default.
+-  在点云数据中提供有效的行号信息 MID-360 利达尔。
+- 启用 IMU 默认。
 ### Changed
-- Update the README slightly.
+- 更新 README 略说.
 
---- 
+---
 ## [1.0.0]
 ### Added
-- Support Mid-360 Lidar.
-- Support for Ubuntu 22.04 ROS2 humble.
-- Support multi-topic fuction, the suffix of the topic name corresponds to the ip address of each Lidar. 
+- 支持中超360利达.
+- 支持乌班图 22.04  ROS2 谦.
+- 支持多专题的虚构,主题名称的后缀对应每个Lidar的ip地址.
 ### Changed
-- Remove the embedded SDK.
-- Constraint: Livox ROS Driver 2 for ROS2 does not support message passing with PCL native data types.
+-  删除嵌入式  SDK .
+- 约束:Livox ROS 驱动 2个 ROS2  不支持信件的传递 PCL 原生数据类型.
 ### Fixed
-- Fix IMU packet loss.
-- Fix some conflicts with livox ros driver.
-- Fixed HAP Lidar publishing PointCloud2 and CustomMsg format point clouds with no line number.
+- 修补 IMU 包丢失。
+- 解决一些与livox ros 驱动程序的冲突。
+- 固定  HAP  利达出版 PointCloud2 和 Custommsg 格式点云,无行号.

@@ -1,31 +1,31 @@
-SDO acyclic exchange using ROS2 services
+SDO 循环交换 ROS2 服务
 ========================================
 
-Service Data Objects (SDO) contain object dictionary entries that can be exchanged acyclically. SDO works as a mailbox sending and buffering received data. This communication is acyclic and is dependent on available bandwidth in the communication cycle. This communication is not deterministic and is best suited for transmitting configuration data.
+服务数据对象( O)SDO)包含可以周期性交换的对象词典条目. SDO 用于发送和缓冲收到的数据。此通信是循环的,并依赖于通信周期中可用的带宽。此通信不是决定性的,最适合传输配置数据。
 
 Services
 --------
 
-The EtherCAT Driver ROS2 stack comes with a service server that allows the exchange of data with an EtherCAT slave using ROS2 services through SDO.
-The following services are available:
+EtherCAT 驱动 ROS2 堆栈带有一个服务服务器,可以使用 EtherCAT 从站交换数据 ROS2 服务通过 SDO.
+提供以下服务:
 
 .. list-table::
   :header-rows: 1
 
   * - Service
     - Interface
-    - Description
+    - 说明
   * - :code:`ethercat_manager/get_sdo`
     - :code:`ethercat_msgs::srv::GetSdo`
-    - Read data from slave SDO register
+    -  从从站处读取数据 SDO 注册
   * - :code:`ethercat_manager/set_sdo`
     - :code:`ethercat_msgs::srv::SetSdo`
-    - Write data to slave SDO register
+    - 给从站写数据 SDO 注册
 
 Interfaces
 ----------
 
-The interfaces used by the services are defined such that:
+服务使用的接口定义如下:
 
 +---------------+-------------------------------------+-------------------------------------+
 |               | :code:`ethercat_msgs::srv::GetSdo`  | :code:`ethercat_msgs::srv::SetSdo`  |
@@ -47,10 +47,10 @@ The interfaces used by the services are defined such that:
 |               |   float64 sdo_return_value          |                                     |
 +---------------+-------------------------------------+-------------------------------------+
 
-Usage
+使用方法
 -----
 
-Build and source the :code:`ethercat_manager` package and run:
+构建和源代码 :code:`ethercat_manager` 软件包和运行 :
 
 .. code-block:: shell
 

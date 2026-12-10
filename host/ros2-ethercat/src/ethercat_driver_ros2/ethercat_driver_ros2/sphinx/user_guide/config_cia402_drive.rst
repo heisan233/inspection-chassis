@@ -1,44 +1,44 @@
-CiA402 EtherCAT Motor Drive configuration
+CiA402 EtherCAT 汽车驱动器配置
 =========================================
 
-The generic plugin :code:`EcCiA402Drive` is a particular case of the :code:`GenericEcSlave` enabling features compliant with the CiA402 (“CANopen device profile for drives and motion control”) norm. Therefore, the configuration of such a drive uses the same formalism for the :code:`slave_config` file as in the case of the :code:`GenericEcSlave`.
+通用插件 :code:`EcCiA402Drive` 属于下列情况: :code:`GenericEcSlave` 符合 CiA402 (“驱动器和运动控制的 CANopen 设备配置”) 规范的允许特性。 :code:`slave_config` 文档,例如 :code:`GenericEcSlave`.
 
-Plugin features
+插件特性
 ---------------
 
-* **Drive State transitions**: Management of the motor drive states and their transitions.
-* **Drive Fault reset**: Management of the motor drive fault reset using :code:`command_interface` "reset_fault".
-* **Mode of Operation**: Management of multiple cyclic modes of operation : position (8), velocity (9), effort (10) and homing (6) with the possibility of switch between them.
-* **Default position**: Management of the target position when not controlled.
+* **推动国家过渡**: 运动驱动状态及其过渡的管理.
+* **驱动错误重置**: 使用电动机驱动断层重置的管理 :code:`command_interface` " reset_fault ".
+* **运作方式**: 管理多种循环运行模式 : 位置(8),速度(9),努力(10)和旋转(6),并有可能在它们之间切换.
+* **默认位置**: 目标位置的管理在不受控制时进行.
 
-Configuration options
+配置选项
 ---------------------
 
-In addition to the configuration options given by the :code:`GenericEcSlave`, the :code:`EcCiA402Drive` allows to configure the following options in the :code:`slave_config` file:
+除了该选项提供的配置选项外, :code:`GenericEcSlave`,则 :code:`EcCiA402Drive` 允许在 :code:`slave_config` file:
 
 .. list-table::
   :widths: 15 35
   :header-rows: 1
 
-  * - Configuration flag
-    - Description
+  * - 配置旗帜
+    - 说明
   * - :code:`auto_fault_reset`
-    - if set to :code:`true` the drive performs automatic fault reset; if set to :code:`false`, fault reset is only performed on rising edge (0 -> 1) command on the :code:`command_interface` "reset_fault".
+    -  如果设置为 :code:`true` 驱动器执行自动断层重置; 如果设置为 :code:`false`,断层重置只在上升边缘(0 - > 1)上执行 :code:`command_interface` " reset_fault ".
 
 Behavior
 --------
-Here are some remarks about the implemented motor drive behavior logic.
+以下是一些关于已执行的运动驱动行为逻辑的评论.
 
-After launching the well-configured drive, by default and without fault, motor drive module is brought automatically into the state :code:`OPERATION_ENABLED` making it ready for use. Automatic transition is only enabled when the :code:`control_word` command interface is either missing or set to :code:`NaN` making it possible for the user to take control over the motor drive's state machine by sending corresponding state transition values using the :code:`control_word` command interface.
+在启动配置良好的驱动器后,默认且没有故障,运动驱动模块自动带入状态 :code:`OPERATION_ENABLED` 。自动切换只有在 :code:`control_word` 命令接口要么缺失,要么设定为 :code:`NaN` 使得用户能够通过使用电动机发送相应的状态过渡值来控制电动机驱动器的状态机器 :code:`control_word` 命令接口。
 
-The default mode of operation of the motor drive can be set either in the configuration yaml file as the default value of the corresponding PDO channel or in urdf using the :code:`mode_of_operation` parameter of the the :code:`EcCiA402Drive`. If both are set, the urdf parameter value overrides the default one from the configuration yaml file.
+电动机驱动器的默认运行模式可以设置在配置的 yaml 文件作为相应的  PDO  通道的默认值,也可以设定在 urdf 中使用 :code:`mode_of_operation` 参数 :code:`EcCiA402Drive` 如果两者都设定了,则urdf参数值将超过配置 yaml 文件的默认值。
 
-In order to prevent unwanted movements of the motor, if uncontrolled, the default target position that is send to the drive in all modes of operation is always the last read position. That is why, it is important to send :code:`NaN` in the position command interface when not controlling the motor position. This applies especially for cases when switching between modes.
+为了防止发动机的意外移动,如果不受控制,在所有操作模式中发送到驱动器的默认目标位置总是最后读取位置。所以,发送很重要 :code:`NaN`  在位置命令界面中,当不控制运动位置时。这特别适用于在模式间切换时的情况。
 
-Usage
+使用方法
 -----
 
-Example configuration for the Maxon EPOS3 motor dive:
+Maxon  EPOS3  发动机潜水的示例配置 :
 
 ..  code-block:: yaml
   :linenos:
@@ -97,7 +97,7 @@ Example configuration for the Maxon EPOS3 motor dive:
         - {index: 0x60ba, sub_index: 0, type: int32}  # Touch Probe Position 1 Positive Value
         - {index: 0x60bb, sub_index: 0, type: int32}  # Touch Probe Position 1 Negative Value
 
-This configuration can be used for controlling a :code:`joint` component. Here is an example urdf for :code:`ros2_control` using this configuration together with the :code:`EcCiA402Drive` plugin:
+此配置可用于控制 a :code:`joint` 组件。这里是一个urdf 的示例 :code:`ros2_control` 使用此配置与 :code:`EcCiA402Drive` plugin:
 
 .. code-block:: xml
 

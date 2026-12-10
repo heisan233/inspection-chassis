@@ -1,42 +1,42 @@
-Installation
+安装
 ===============================
 
-**Required setup : Ubuntu 22.04 LTS**
+**所需设置: Ubuntu  22.04   LTS**
 
-Installing EtherLab
+安装以太Lab
 -------------------
-The proposed development builds upon the `IgH EtherCAT Master <https://etherlab.org/en/ethercat/>`_.
-Installation steps are summarized here:
+拟议的发展以 `IgH EtherCAT 主站 <https://etherlab.org/en/ethercat/>`_.
+安装步骤摘要如下:
 
-* Verify that you can run unsigned kernel modules
+* 校验您能否运行未签名的内核模块
 
-Etherlab is a kernel module that is not signed by default.
-To allow the kernel to load unsigned modules, you need to disable secure boot.
+Etherlab是一个内核模块,默认不会签名.
+要允许内核加载未签名的模块,需要禁用安全靴子.
 
-Verify if secure boot is enabled (you need to install ''mokutil'' first):
+验证是否启用了安全靴子( 您需要安装“ mokutil ” 的第一个) :
   .. code-block:: console
 
     $ sudo apt-get install mokutil
     $ mokutil --sb-state
 
-it should print:
+它应该打印:
   .. code-block:: console
 
     SecureBoot disabled
 
-if it prints:
+如果打印出来:
   .. code-block:: console
 
     SecureBoot enabled
 
-Then you need to disable secure boot.
-To do so:
+那你得去除安全靴子
+为此:
 
-  1. reboot your computer and enter the BIOS settings.
-  2. In the security tab, disable secure boot.
-  3. Save and exit.
+  1. 重新启动您的计算机并输入 BIOS 设置。
+  2.  在安全标签中, 禁用安全靴子。
+  3. 保存并退出。
 
-* Install required tools:
+* 安装所需工具 :
 
   .. code-block:: console
 
@@ -44,7 +44,7 @@ To do so:
     $ sudo apt-get upgrade
     $ sudo apt-get install git autoconf libtool pkg-config make build-essential net-tools
 
-* Setup sources for the EtherCAT Master:
+* EtherCAT 主站的设置来源 :
 
   .. code-block:: console
 
@@ -55,7 +55,7 @@ To do so:
     $ sudo rm /etc/init.d/ethercat
     $ ./bootstrap  # to create the configure script
 
-* Configure, build and install libs and kernel modules:
+* 配置、构建和安装 libs 和内核 模块 :
 
   .. code-block:: console
 
@@ -65,7 +65,7 @@ To do so:
     $ sudo make modules_install install
     $ sudo depmod
 
-* Configure system:
+* 配置系统 :
 
   .. code-block:: console
 
@@ -76,10 +76,10 @@ To do so:
 
   .. note::
 
-    These 4 steps may be needed every time the Linux kernel is updated.
-    Before re-doing the 4 steps, you can try the following lighter steps:
+    Linux内核每次更新,都可能需要这4个步骤.
+     在重做4步之前,可以尝试以下较轻的步数:  ⁇   ⁇   ⁇   ⁇   ⁇
 
-    Go in the folder where the ethercat project was cloned, from step 2 (Setup sources) do:
+     从步骤2(Setup源)进入克隆乙醚项目时的文件夹 do:
 
     .. code-block:: console
 
@@ -87,8 +87,8 @@ To do so:
       sudo rm /usr/bin/ethercat /etc/init.d/ethercat
       ./bootstrap
 
-    Do integrally step 3 (Configure, build and install ...)
-    From Step 4 (Configure system)
+    整体完成步骤3(配置,构建和安装.
+     从第4步( 配置系统)
 
     .. code-block:: console
 
@@ -96,7 +96,7 @@ To do so:
      sudo ln -s /usr/local/etherlab/etc/init.d/ethercat /etc/init.d/ethercat
 
 
-* Create a new :code:`udev` rule:
+* 创建新 :code:`udev` rule:
 
   .. code-block:: console
 
@@ -109,39 +109,39 @@ To do so:
     KERNEL=="EtherCAT[0-9]*", MODE="0666"
 
 
-* Configure the network adapter for EtherCAT:
+* 配置EtherCAT的网络适配器 :
 
   .. code-block:: console
 
     $ sudo gedit /etc/sysconfig/ethercat
 
-  In the configuration file specify the mac address of the network card to be used and its driver
+  在配置文件中指定 EtherCAT 网卡的 MAC 地址及驱动模块。
 
   .. code-block:: console
 
     MASTER0_DEVICE="ff:ff:ff:ff:ff:ff"  # mac address
     DEVICE_MODULES="generic"
 
-Now you can start the EtherCAT master:
+现在,你可以开始EtherCAT 主站:
 
 .. code-block:: console
 
   $ sudo /etc/init.d/ethercat start
 
-it should print
+它应该打印
 
 .. code-block:: console
 
   Starting EtherCAT master 1.5.2  done
 
 
-You can check connected slaves:
+您可以检查连接的从站 :
 
 .. code-block:: console
 
   $ ethercat slaves
 
-It should print information of connected slave device:
+它应显示已连接的从站装置的信息:
 
 .. code-block:: console
 
@@ -157,28 +157,28 @@ Example:
 Building :code:`ethercat_driver_ros2`
 -------------------------------------
 
-1.  Install ROS2 packages. The current development is based of :code:`ros2 humble`. Installation steps are described in the `ROS2 Humble Documentation <https://docs.ros.org/en/humble/Installation.html>`_.
-2. Source your ROS2` environment:
+1.  安装  ROS2  软件包。 当前开发基于 :code:`ros2 humble`。安装步骤在 `ROS2 Humble Documentation <https://docs.ros.org/en/humble/Installation.html>`_.
+2. 源代码 ROS2`环境:
 
   .. code-block:: console
 
     source /opt/ros/humble/setup.bash
 
-  .. note:: The ROS2 environment needs to be sources in every used terminal. If only one distribution of ROS2 is used, it can be added to the :code:`~/.bashrc` file.
+  .. note::  该 ROS2 环境需要成为每一个使用过的终端的源。 ROS2 中,可以添加到 :code:`~/.bashrc` file.
 
-3. Install :code:`colcon` and its extensions :
+3. Install :code:`colcon` 及其扩展 :
 
   .. code-block:: console
 
     sudo apt install python3-colcon-common-extensions
 
-4. Create a new ROS2 workspace:
+4. 创建一个新的  ROS2  工作空间 :
 
   .. code-block:: console
 
     mkdir ~/ros2_ws/src
 
-5. Pull relevant packages, install dependencies, compile, and source the workspace by using:
+5. 绘制相关软件包,安装依赖性,编译,并使用下列方法源源工作空间:
 
   .. code-block:: console
 

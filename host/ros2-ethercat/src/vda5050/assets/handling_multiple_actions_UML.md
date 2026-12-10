@@ -1,4 +1,4 @@
-This markdown file is the original UML diagram from which handling_multiple_actions.png was created. Changes in the diagram can be tracked via changes in this file.
+ 此标记下的文件是原始文件 UML 图表 handling_multiple_actions.png 已经创建。可以通过此文件中的更改来跟踪图表中的更改。
 
 ```
 @startuml

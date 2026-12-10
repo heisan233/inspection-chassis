@@ -1,39 +1,39 @@
-Usage
+使用方法
 =====
 
-Start EtherCAT Master
+启动 EtherCAT 主站
 ---------------------
 
-First start the EtherCAT Master
+先开始EtherCAT 主站
 
 .. code-block:: console
 
   $ sudo /etc/init.d/ethercat start
 
-it should print
+它应该打印
 
 .. code-block:: console
 
   Starting EtherCAT master 1.5.2  done
 
-You can check connected slaves:
+您可以检查连接的从站 :
 
 .. code-block:: console
 
   $ ethercat slaves
 
-It should print information of connected slave device:
+它应显示已连接的从站装置的信息:
 
 .. code-block:: console
 
   <id>  <alias>:<position>  <device_state>  +  <device_name>
 
-.. note:: If nothing is displayed or some slave modules are missing, it means that your EtherCAT Master is either not well configured, or that the connection on your field-bus is interrupted.
+.. note::  如果没有显示任何内容或缺少一些从站模块,则意味着您的  EtherCAT 主站  配置不完善,或者您的现场总线 上的连接中断。
 
-Launch configuration
+启动配置
 --------------------
 
-Once the EtherCAT Master is running you can go on and launch your configuration package.
+一旦EtherCAT 主站运行,您就可以继续启动您的配置包.
 
 .. code-block:: console
 

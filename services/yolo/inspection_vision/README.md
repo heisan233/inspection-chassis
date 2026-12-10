@@ -1,4 +1,4 @@
-# Inspection Vision
+# YOLO 仪表读数流水线
 
 三阶段 YOLO 仪表读数识别流程：
 
@@ -61,8 +61,12 @@ classes:
   screen: classes_2.json
   chars: classes_3.json
 output:
-  save_image: true
-  image_path: ../result/annotated.jpg
+  save_raw_image: true
+  save_detected_image: true
+  save_detected_data: true
+  raw_image_dir: ../result/raw
+  detected_image_dir: ../result/detected
+  detected_data_dir: ../result/data
 ```
 
 路径规则：
@@ -70,8 +74,8 @@ output:
 - 所有相对路径都相对 `app.yaml` 所在目录解析。
 - `models.frame/screen/chars` 分别对应三阶段 YOLO `.pt` 模型。
 - `classes.frame/screen/chars` 分别对应三个类别配置文件。
-- `output.save_image` 控制是否保存标注图。
-- `output.image_path` 控制标注图保存路径。
+- `output.save_raw_image`、`output.save_detected_image` 和 `output.save_detected_data` 分别控制原始图像、标注图像和检测结果文件的保存。
+- `output.raw_image_dir`、`output.detected_image_dir` 和 `output.detected_data_dir` 对应三个输出目录。
 
 `classes_*.json` 的数组下标对应 YOLO `class_id`：
 
@@ -101,7 +105,7 @@ PYTHONPATH=src .venv/bin/python -m inspection_vision.cli path/to/image.jpg --con
 PYTHONPATH=src .venv/bin/python -m inspection_vision.cli resource/test.jpg --config config/app.yaml
 ```
 
-终端会输出 JSON；当 `output.save_image: true` 时，标注图会保存到 `output.image_path`。
+终端会输出 JSON。启用 `output.save_detected_image` 时，标注图保存在 `output.detected_image_dir`。
 
 ## 输出结构
 

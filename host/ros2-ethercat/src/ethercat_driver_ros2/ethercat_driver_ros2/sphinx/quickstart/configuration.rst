@@ -1,10 +1,10 @@
-Configuration
+配置
 =============
 
-Hardware Interfaces and EtherCAT Master
+硬件接口与 EtherCAT 主站
 ---------------------------------------
 
-The EtherCAT Driver is designed in such a way that each EtherCAT Master is defined in :code:`ros2_control` as a specific Hardware Interface. This is done in the :code:`ros2_control` description file, where the EtherCAT driver is loaded as Hardware Interface and linked to an EtherCAT Master by its ID:
+EtherCAT驱动程序的设计方式使每个 EtherCAT 主站 在 :code:`ros2_control`  作为特定的硬件接口。此操作在 :code:`ros2_control` 描述文件,其中EtherCAT驱动程序作为硬件接口加载,并通过其 ID 链接到 EtherCAT 主站 :
 
 .. code-block:: xml
 
@@ -16,12 +16,12 @@ The EtherCAT Driver is designed in such a way that each EtherCAT Master is defin
     </hardware>
   </ros2_control>
 
-.. note:: As in the current implementation of :code:`ros2_control` there is no information about the system update frequency, it needs to be passed here as parameter. This is only needed by systems that include EtherCAT modules that use the Distributed Clock.
+.. note:: 与目前执行的情况一样 :code:`ros2_control`  没有关于系统更新频率的信息,需要作为参数在此传递。仅需要包含使用  分布式时钟  的 EtherCAT 模块的系统。
 
-EtherCAT Slave modules as Plugins
+以插件形式配置 EtherCAT 从站模块
 ---------------------------------
 
-In this driver, the EtherCAT Slave modules are defined as `Plugins <https://docs.ros.org/en/foxy/Tutorials/Pluginlib.html>`_ and can be parametrized in the :code:`ros2_control` description file :
+在这个驱动程序中,EtherCAT 从站模块被定义为: `Plugins <https://docs.ros.org/en/foxy/Tutorials/Pluginlib.html>`_ 并且可以在 :code:`ros2_control` 描述文件 :
 
 .. code-block:: xml
 
@@ -31,24 +31,24 @@ In this driver, the EtherCAT Slave modules are defined as `Plugins <https://docs
     <param name="position">1</param>
   </ec_module>
 
-.. note:: All modules have :code:`alias` and :code:`position` parameters that specify their address in the EtherCAT Bus topology. Additional parameters can be specified depending on the purpose of the module.
+.. note::  所有模块都有: :code:`alias` 和 :code:`position` 参数,在 EtherCAT Bus 地形中指定其地址。可以根据模块的目的指定其他参数。
 
-EtherCAT Slave module plugins come in two version:
+EtherCAT 从站 模块插件分为两个版本:
 
-* **Generic plugins** : generic module implementation configured using a configuration file which purpose is to facilitate the use of generally available devices. For most applications, the use of these plugins is encouraged.
-* **Specific plugins** : specific implementations for dedicated devices or dedicated functionalities.
+* ** 一般插件** : 使用配置文件配置的通用模块执行, 目的是方便使用一般可用的设备。 对于大多数应用程序, 鼓励使用这些插件。
+* **特定插件** :专用设备或专用功能的具体实施.
 
-Creating components with EtherCAT Slave modules
+使用 EtherCAT 从站 模块创建组件
 -----------------------------------------------
 
-In :code:`ros2_control` the access to resources within a system from a controller is done by means of `Hardware Resources <https://github.com/ros-controls/roadmap/blob/master/design_drafts/hardware_access.md>`_. For this purpose :code:`state_interface` and :code:`command_interface` tags need to be defined and associated with the module functionalities.
-Also, for better understanding of the overall system, the purpose of the used modules need to be clearly identified and sorted into the following types:
+In :code:`ros2_control`  从控制器获取系统内部资源的途径是: `Hardware Resources <https://github.com/ros-controls/roadmap/blob/master/design_drafts/hardware_access.md>`_。为此 :code:`state_interface` 和 :code:`command_interface` 标记需要定义,并与模块的功能相关联。
+此外,为了更好地了解整个系统,需要明确确定所使用的模块的目的,并将其分为以下几类:
 
-* :code:`<joint>`: logical component actuated by at least one actuator with read-write capacity.
-* :code:`<sensor>`: logical component to read-only states from system.
-* :code:`<gpio>`: logical component for general purpose IO systems.
+* :code:`<joint>`:逻辑组件由至少一个具有读写能力的调动器激活.
+* :code:`<sensor>`:逻辑组件从系统读取只读状态。
+* :code:`<gpio>`: 一般用途的逻辑组件 IO 系统.
 
-Here is an example of a :code:`gpio` resource built using 2 EtherCAT IO modules:
+举个例子 :code:`gpio` 使用 2 EtherCAT  IO  模块构建的资源 :
 
 .. code-block:: xml
 
@@ -71,4 +71,4 @@ Here is an example of a :code:`gpio` resource built using 2 EtherCAT IO modules:
     </ec_module>
   </gpio>
 
-.. note:: To send commands to :code:`gpio` resources, a generic controller was developed and can be found on this `branch <https://github.com/mcbed/ros2_controllers/tree/gpio_controllers_only>`_.
+.. note:: 发送命令到 :code:`gpio` , 开发了通用控制器, 并可在此上找到 `branch <https://github.com/mcbed/ros2_controllers/tree/gpio_controllers_only>`_.

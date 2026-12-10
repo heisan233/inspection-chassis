@@ -1,15 +1,15 @@
-Case study: motor coupled to a gearbox and a transmission screw with an encoder
+案例研究:发动机与变速箱和装有编码器的传输螺丝结合
 ===============================================================================
 
-This case study is a simple example to show how to set up the config of the :code:`EcCiA402Drive` generic plugin to take into account transmission parameters and encoder parameters.
+本案例研究是一个简单的例子,可以说明如何建立“``````````````````````''''`````'''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''' :code:`EcCiA402Drive` 用于考虑传输参数和编码器参数的通用插件。
 
-System configuration
+系统配置
 --------------------
 
-The system is composed of a motor coupled to a transmission line (a gearbox and a transmission screw) whose rotation is measured by an encoder.
+系统由电动机与传动线(变速箱和传动螺丝)结合组成,其旋转由编码器测量.
 
 
-Transmission configuration
+传输配置
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The transmission is composed of a motor, a gearbox, and a transmission screw (lead screw with ball bearing for zero friction) with the following characteristics:
@@ -47,19 +47,19 @@ This is the configuration part of the tpdo of the :code:`EcCiA402Drive` plugin a
 
 Linear displacement per count of the encoder
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-The motor has a reductor so each revolution of the motor does not correspond to a revolution of the system.
-It is necessary to first compute the rotation of the shaft at the output of the gearbox.
+电动机有一个还原器,因此每一次电动机的革命都与系统的革命不相称.
+必须在变速箱输出时先计算轴的旋转.
 
-  * reduction absolute value is :math:`r \triangleq \frac{13}{57}`
+  * 减值绝对值为 :math:`r \triangleq \frac{13}{57}`
 
-So for 57 revolutions of the motor, the shaft will only turn 13 times. So the motor has to turn approximately 4.4 times to make the system turn once.
+所以对于57次发动机革命来说, 轴子只能转13次。所以发动机必须转大约 4.4  {\fn黑体\fs22\bord1\shad0\3aHBE\4aH00\fscx67\fscy66\2cHFFFFFF\3cH808080}时间让系统翻一次身
 
-The lead of the screw is defined as the linear distance traveled per rotation of the screw and in this case is :math:`1mm`.
+螺旋的铅被定义为螺旋每次旋转时的线性距离,在这种情况下是 :math:`1mm`.
 
-The encoder reports :math:`C \triangleq 2000` counts per revolution (CPR) so 2000 counts per revolution of the shaft, so an angular resolution of :math:`\frac{360}{2000} = 0.18^{\circ}`.
+编码器报告 :math:`C \triangleq 2000` 计算每次革命( CPR ),所以2000年计算每次革命,所以角解度为: :math:`\frac{360}{2000} = 0.18^{\circ}`.
 
-Let :math:`d` be the linear displacement in meters, :math:`r` the reduction absolute value, :math:`l` the lead of the screw in meters and :math:`C` the counts per revolution of the encoder and :math:`c` the value of the encoder.
-Then, a count :math:`c` of the encoder corresponds to a linear displacement :math:`d` of
+Let :math:`d` 以米计的线性迁移, :math:`r` 减值绝对值, :math:`l` 螺丝的铅,以米计和 :math:`C` 编码器的每个革命计数,以及 :math:`c` 编码器的值。
+然后,一个伯爵 :math:`c` 编码器对应线性移位 :math:`d` 的
 
 .. math::
 
@@ -70,11 +70,11 @@ Then, a count :math:`c` of the encoder corresponds to a linear displacement :mat
   \end{eqnarray}
 
 
-The conversion factor is more precisely :math:`0.11403508771929824 \times 10^{-6}`.
-So the displacement resolution, the displacement corresponding to one count of the encoder, is approximately :math:`0.114 µm`.
+转换系数更准确 :math:`0.11403508771929824 \times 10^{-6}`.
+因此,流离失所的解决, 相当于一个计数编码器的流离失所, 大约是 :math:`0.114 µm`.
 
 
-The tpdo part of the configuration of the :code:`EcCiA402Drive` plugin will then be set up with the following values:
+配置的 tpdo 部分 :code:`EcCiA402Drive`  然后将设置以下值的插件 :
 
 ..  code-block:: yaml
 
@@ -90,7 +90,7 @@ The tpdo part of the configuration of the :code:`EcCiA402Drive` plugin will then
             offset: 0
           }  # Position actual value
 
-Convert velocity in :math:`\text{m/s}` from :math:`\text{rpm}`
+转换速度在 :math:`\text{m/s}` from :math:`\text{rpm}`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 If the motor moves at a velocity of :math:`\theta` RPM, then the linear velocity :math:`v` in :math:`\text{m/s}` of the system is given by:

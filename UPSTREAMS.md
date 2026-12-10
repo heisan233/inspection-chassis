@@ -1,39 +1,39 @@
-# 深圳巡檢底盤源碼快照
+# 深圳巡检底盘源代码快照
 
-這份目錄以深圳實車 `192.168.0.160` 的工作樹為來源。`services/navigation/Dockerfile` 收錄 ROG 的 ROS 2 Humble 基礎 Dockerfile。導航及 YOLO 的正式容器建置規格待實作。
+这份目录以深圳实车 `192.168.0.160` 的工作树为来源。`services/navigation/Dockerfile` 收录 ROG 的 ROS 2 Humble 基础 Dockerfile。导航及 YOLO 的正式容器构建配置待开发。
 
-| 本機模組 | 實車來源 | 原倉庫和基準提交 |
+| 本机模块 | 实车来源 | 原仓库和基准提交 |
 | --- | --- | --- |
-| `host/mo` | `/home/hkc/mo` | 頂層工作樹沒有查到 Git 倉庫。 |
+| `host/mo` | `/home/hkc/mo` | 顶层工作树没有查到 Git 仓库。 |
 | `services/navigation/ws_nav/src` | `/mnt/nvme2t/liyihan/work/nav/ws_nav/src` | [robot_nav_ros2](https://git.uue.me/one/robot_nav_ros2)，`11842d2`。 |
 | `host/inspection_robot` | `/mnt/nvme2t/liyihan/work/inspection_robot` | [inspection_robot](https://git.uue.me/one/inspection_robot)，`f992f0b`。 |
-| `services/yolo/inspection_vision` | YOLO 子模組 | [inspection_vision](https://git.uue.me/one/inspection_vision)，`cf6070bc72cf3eebbd3ec9713f9c86d3f4f308f2`。 |
-| `host/ros2-ethercat/src` | `/home/hkc/wangpeng/ros2-ethercat/src` | 遠端參考 [HKC-Robot](https://gitee.com/MrLisixi/hkc-robot)，工作樹尚無提交。內嵌 [EtherCAT 驅動](https://github.com/ICube-Robotics/ethercat_driver_ros2) 為 `52be2c2`，內嵌 [VDA5050](https://github.com/vda5050/vda5050) 為 `7bbe550`。 |
+| `services/yolo/inspection_vision` | YOLO 子模块 | [inspection_vision](https://git.uue.me/one/inspection_vision)，`cf6070bc72cf3eebbd3ec9713f9c86d3f4f308f2`。 |
+| `host/ros2-ethercat/src` | `/home/hkc/wangpeng/ros2-ethercat/src` | 远端参考 [HKC-Robot](https://gitee.com/MrLisixi/hkc-robot)，工作树尚无提交。内嵌 [EtherCAT 驱动](https://github.com/ICube-Robotics/ethercat_driver_ros2) 为 `52be2c2`，内嵌 [VDA5050](https://github.com/vda5050/vda5050) 为 `7bbe550`。 |
 
-## 本機目錄安排
+## 本机目录安排
 
-`services/navigation` 和 `services/yolo` 各自維護源碼與建置設定。`services/navigation/Dockerfile` 是現有 Humble 基礎映像的建置檔；YOLO 的 Dockerfile 由該模組的開發者建立。相機、巡檢和底盤程式集中在 `host/`。
+`services/navigation` 和 `services/yolo` 各自维护源代码与构建配置。`services/navigation/Dockerfile` 是现有 Humble 基础镜像的构建文件；YOLO 的 Dockerfile 由该模块的开发者建立。相机、巡检和底盘程序集中在 `host/`。
 
-`host/inspection_robot/inspection_vision` 是指向 `services/yolo/inspection_vision` 的相對連結，供目前仍直接讀取 YOLO 套件的巡檢和相機網頁使用。權重與模型設定的正式位置在 `services/yolo/inspection_vision`。
+`host/inspection_robot/inspection_vision` 是指向 `services/yolo/inspection_vision` 的相对符号链接，供目前仍直接读取 YOLO 软件包的巡检和相机网页使用。权重与模型配置的正式位置在 `services/yolo/inspection_vision`。
 
-`deploy/systemd/` 和 `host/mo/navigation-app.desktop` 保留舊車上的部署設定做比對。從本機新目錄執行巡檢 shell 入口時，它會從 `services/navigation/ws_nav` 尋找導航建置產物，可用 `NAV_WS_DIR` 指定其他工作區。
+`deploy/systemd/` 和 `host/mo/navigation-app.desktop` 保留旧车上的部署配置做比对。从本机新目录执行巡检 shell 入口时，它会从 `services/navigation/ws_nav` 寻找导航构建产物，可用 `NAV_WS_DIR` 指定其他工作区。
 
-## 實車啟動入口
+## 实车启动入口
 
-- 桌面捷徑執行 `host/mo/start_navigation_app_9_19.sh`。它會呼叫 `motion_homing923.py`，預設從 `shenzhen_exhibition.yaml` 讀取五個點位，並啟動語音節點。既有 RViz 捷徑指向 `services/navigation/ws_nav/src/navigation/rviz/navigation.rviz`。
-- `nav-core.service` 執行 `services/navigation/ws_nav/src/scripts/nav.sh`，使用 `mid360s_robot`、`mid360s.yaml` 和 `Exhibition_1`。快照保留實車的現場修改，也包含正在使用的未追蹤腳本 `services/navigation/ws_nav/src/navigation/scripts/publish_initial_pose.py`。
-- `inspection-robot.service` 執行 `host/inspection_robot/launch.sh`。桌面巡檢程式以 ZeroMQ 請求辨識並指定 `VISION` 模式。YOLO 子模組的源碼已展開為普通目錄，原始版本見上表。
-- `ros2-tc-motor.service` 從實車的 `host/ros2-ethercat` 工作區啟動。底盤與導航在實車使用 Fast DDS、DDS 網域 `30` 和 UDPv4 配置。
+- 桌面快捷方式执行 `host/mo/start_navigation_app_9_19.sh`。它会调用 `motion_homing923.py`，预设从 `shenzhen_exhibition.yaml` 读取五个点位，并启动语音节点。既有 RViz 快捷方式指向 `services/navigation/ws_nav/src/navigation/rviz/navigation.rviz`。
+- `nav-core.service` 执行 `services/navigation/ws_nav/src/scripts/nav.sh`，使用 `mid360s_robot`、`mid360s.yaml` 和 `Exhibition_1`。快照保留实车的现场修改，也包含正在使用的未跟踪脚本 `services/navigation/ws_nav/src/navigation/scripts/publish_initial_pose.py`。
+- `inspection-robot.service` 执行 `host/inspection_robot/launch.sh`。桌面巡检程序以 ZeroMQ 请求识别并指定 `VISION` 模式。YOLO 子模块的源代码已展开为普通目录，原始版本见上表。
+- `ros2-tc-motor.service` 从实车的 `host/ros2-ethercat` 工作区启动。底盘与导航在实车使用 Fast DDS、DDS 域 `30` 和 UDPv4 配置。
 
-## 部署設定
+## 部署配置
 
-`deploy/systemd` 和 `deploy/host` 包含與此專案有關的個別 `.example` 檔案。它們保留實車的啟動順序、設定和路徑供比對。部署前依目標機調整帳號、工作區、網卡及裝置設定。Ubuntu 和 Docker 的套件單元由主機安裝。實車的 EtherCAT 基本單元 `/lib/systemd/system/ethercat.service` 與 `/usr/local/sbin/ethercatctl` 查不到套件歸屬，實際安裝來源和版本待核對。
+`deploy/systemd` 和 `deploy/host` 包含与此项目有关的个别 `.example` 文件。它们保留实车的启动顺序、配置和路径供比对。部署前依目标机调整账号、工作区、网卡及设备配置。Ubuntu 和 Docker 的软件包单元由主机安装。实车的 EtherCAT 基本单元 `/lib/systemd/system/ethercat.service` 与 `/usr/local/sbin/ethercatctl` 查不到软件包归属，实际安装来源和版本待核对。
 
-將 `host/inspection_robot/config/app.yaml.example` 複製成同目錄的 `app.yaml`，填入實際相機憑證。需要微信通知時，啟動前以 `WECHAT_WEBHOOK_URL` 環境變數提供網址。Jetson 以 ARM64 重新編譯導航工作區，ROG 的基礎 Dockerfile 可用於驗證 ROS 2 建置流程。
+将 `host/inspection_robot/config/app.yaml.example` 复制成同目录的 `app.yaml`，填入实际相机凭证。需要微信通知时，启动前以 `WECHAT_WEBHOOK_URL` 环境变量提供网址。Jetson 以 ARM64 重新编译导航工作区，ROG 的基础 Dockerfile 可用于验证 ROS 2 构建流程。
 
-## 實車資產雜湊
+## 实车资产校验值
 
-以下為拉取時核對的 SHA-256。
+以下为拉取时核对的 SHA-256。
 
 ```text
 786f972f3ef291a4195ab32d8f7ffdf273f745bcc86baf37f218bac385e3ae21  services/navigation/ws_nav/src/navigation/maps/Exhibition_1.yaml
