@@ -1,0 +1,23 @@
+[Unit]
+Description=ROS2 EtherCAT Motor Bringup
+After=network-online.target ethercat-init.service
+Wants=network-online.target
+Requires=ethercat-init.service
+
+[Service]
+Type=simple
+User=hkc
+EnvironmentFile=/etc/ros/fastdds/ros2_fastdds.env
+WorkingDirectory=/home/hkc/wangpeng/ros2-ethercat
+
+ExecStart=/bin/bash -lc 'source /opt/ros/humble/setup.bash && source /home/hkc/wangpeng/ros2-ethercat/install/setup.bash && ros2 launch tc_motor_pkg tc_drive.launch.py'
+
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGINT
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target
+
+

@@ -1,0 +1,24 @@
+[Unit]
+Description=EtherCAT Init Sequence
+After=network-online.target
+Wants=network-online.target
+After=ethercat.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+
+# stop 失败也算成功（开机第一次很常见）
+ExecStart=-/usr/local/sbin/ethercatctl stop
+
+# 启动 EtherCAT master
+ExecStart=/usr/local/sbin/ethercatctl start
+
+# 确保 systemd 的 ethercat 服务状态正确
+ExecStart=/bin/systemctl restart ethercat
+
+[Install]
+WantedBy=multi-user.target
+
+
+

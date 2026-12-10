@@ -1,0 +1,16 @@
+global_localization_node:
+  ros__parameters:
+    enable_online_localization: false
+    max_initialization_attempts: 30
+    map_to_odom_tf_publish_frequency: 20.0
+    topics:
+      input_odom: /odom_lio
+      input_cloud: /cloud_registered_odom
+      initial_pose: /initialpose
+      odom_to_map: /odom2map
+    frames:
+      map: map
+      odom: odom
+      base: base_link
+      motion: base_link
+      imu: imu_link

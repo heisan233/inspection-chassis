@@ -1,0 +1,74 @@
+/**:
+  ros__parameters:
+    feature_extract_enable: false
+    point_filter_num: 4
+    max_iteration: 3
+    # 室内场景优先增强近场结构约束，减少远处重复墙面和稀疏点对 odom 的干扰。
+    filter_size_surf: 0.15
+    filter_size_map: 0.15
+    cube_side_length: 300.0
+    runtime_pos_log_enable: false
+    map_file_path: "./test.pcd"
+
+    common:
+      lid_topic: "/livox/lidar"
+      imu_topic: "/livox/imu"
+      time_sync_en: false
+      time_offset_lidar_to_imu:
+        0.0
+
+    sync:
+      # FAST_LIO 内部待处理 LiDAR 帧队列上限；超过后丢弃最旧帧，避免定位输出持续滞后。
+      max_lidar_buffer_size: 10
+      # FAST_LIO 内部 IMU 队列上限；按 MID360s 高频 IMU 预留约数秒缓冲，防止异常时无限增长。
+      max_imu_buffer_size: 1000
+      # 当 IMU 时间落后 LiDAR 帧结束时间超过该阈值(s)时，认为旧 LiDAR 帧已不适合导航实时输出。
+      max_imu_lag_before_drop: 0.2
+      # 导航模式建议开启：丢弃过旧 LiDAR 帧以追实时；高质量离线建图可关闭以尽量保留所有帧。
+      drop_stale_lidar_enable: true
+      # 发布 /fast_lio/sync_diagnostics 诊断话题，用于观察队列长度、IMU 滞后和丢帧计数。
+      diagnostics_enable: true
+      # 诊断话题发布频率(Hz)；保持低频，避免调试信息增加运行负担。
+      diagnostics_frequency: 1.0
+
+    frames:
+      odom_frame: odom
+      body_frame: imu_link
+      base_frame: base_link
+      body_to_base:
+        xyz: [0.0, 0.0, -1.67862]
+        rpy: [0.0, 0.0, 0.0]
+
+    preprocess:
+      lidar_type: 1
+      scan_line: 4
+      blind: 0.3
+      timestamp_unit: 3
+      scan_rate: 20
+
+    mapping:
+      acc_cov: 0.1
+      gyr_cov: 0.1
+      b_acc_cov: 0.0001
+      b_gyr_cov: 0.0001
+      fov_degree: 360.0
+      det_range: 60.0
+      extrinsic_est_en: false
+      # 这里只描述 LiDAR 相对 IMU 的设备内部外参，不用于表达“雷达离地安装高度”。
+      # 如果要调整车体安装高度，请改 navigation/config/robots/<robot_name>/ 下的
+      # robot_frames.yaml 或 pointcloud_to_laserscan.yaml，而不是这里。
+      extrinsic_T: [-0.011, -0.02329, 0.04412]
+      extrinsic_R: [1., 0., 0., 0., 1., 0., 0., 0., 1.]
+
+    publish:
+      path_en: true
+      effect_map_en: false
+      map_en: true
+      scan_publish_en: true
+      dense_publish_en: true
+      scan_baseframe_pub_en: true
+
+    pcd_save:
+      pcd_save_en: false
+      interval:
+        -1

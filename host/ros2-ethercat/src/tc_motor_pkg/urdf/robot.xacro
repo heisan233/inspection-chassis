@@ -1,0 +1,59 @@
+<?xml version="1.0" ?>
+<robot name="robot" xmlns:xacro="http://www.ros.org/wiki/xacro"> 
+    <!-- 机器人模型宏 -->
+    <xacro:macro name="robot_base" params="length radius"> 
+        <link name="base_link">
+            <!-- 模型外观描述 -->
+            <visual>
+                <origin  rpy="0 0 0" xyz="0 0 0"/>
+                <!-- 几何模型 -->
+                <geometry>
+                    <!-- 圆柱体 radius 半径0.1米 高度0.12长度 -->
+                    <cylinder radius="${radius}" length="${length}"/>
+                </geometry>
+                <!-- 材质 -->
+                <material name="Grey">
+                    <color rgba="1.0 1.0 1.0 0.5"/>
+                </material>
+            </visual>
+        </link>
+
+    </xacro:macro>
+    <!-- 机器人基础部分 -->
+    
+
+    <!-- 机器人IMU惯性测量模块 -->
+    <xacro:macro name="imu" params="name xyz"> 
+        <link name="${name}_link">
+            <!-- 模型外观描述 -->
+            <visual>
+                <origin  rpy="0 0 0" xyz="0 0 0"/>
+                <!-- 几何模型 -->
+                <geometry>
+                    <!-- 立方体 radius 半径0.1米 高度0.12长度 -->
+                    <box size="0.02 0.02 0.02"/>
+                </geometry>
+                <!-- 材质 -->
+                <material name="Black">
+                    <color rgba="0.0 0.0 0.0 0.05"/>
+                </material>
+            </visual>
+        </link>
+        <joint name="${name}_joint" type="fixed">
+            <!-- 父坐标系 -->
+            <parent link="base_link"/>
+            <!-- 子坐标系 -->
+            <child link="imu_link"/>
+            <!-- 关节参数 -->
+            <origin rpy="0 0 0" xyz="${xyz}"/>
+        </joint>
+    </xacro:macro>
+    
+
+    <xacro:robot_base radius = "0.12" length = "0.1" />
+    <xacro:imu name = "imu_up" xyz = "0.0 0.0 0.03" />
+    <xacro:imu name = "imu_down" xyz = "0.0 0.0 -0.03" />
+
+
+</robot>
+

@@ -1,0 +1,31 @@
+/**:
+  ros__parameters:
+    frames:
+      map: map
+      odom: odom
+      base: base_link
+      motion: motion_link
+      imu: imu_link
+
+    tf:
+      # MID360s 的倒装由 livox_ros_driver2 的设备外参统一处理。
+      # FAST_LIO 内部以 imu_link 为 body frame，但对外发布 odom -> base_link。
+      # TF 树保持 map -> odom -> base_link -> imu_link，避免 base_link 出现多父节点。
+      # 设备倒装姿态仍由 livox_ros_driver2 的设备外参处理，避免和驱动层重复补偿。
+      base_to_imu:
+        # IMU 离地高度 ≈ 雷达离地 1.6345m + 设备内偏移 0.04412m = 1.67862m
+        # 底盘中心 base_link 视为地面高度，所以 z 为正方向
+        xyz: [0.0, 0.0, 1.67862]
+        rpy: [0.0, 0.0, 0.0]
+      base_to_motion:
+        xyz: [0.0, 0.0, 0.0]
+        rpy: [0.0, 0.0, 0.0]
+
+    topics:
+      input_odom: /odom_lio
+      input_cloud: /cloud_registered_odom
+      initial_pose: /initialpose
+      odom_to_map: /odom2map
+      # /scan 的实际可见障碍层高度范围受 pointcloud_to_laserscan.yaml 中
+      # min_height / max_height 影响，而不是在这里设置。
+      scan: /scan

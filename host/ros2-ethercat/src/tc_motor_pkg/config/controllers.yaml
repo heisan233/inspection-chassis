@@ -1,0 +1,84 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz������Ӳ��ʵ����Ӧ����������500Hz��ȷ��Ӳ��֧�֣�
+    
+    # ��������Ҫ�Ŀ�������ɾ��/ע��������������壨������س�ͻ��
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+      publish_rate: 50
+    diffbot_base_controller:  # ���Ƶ��̲����֣�joint_2/joint_3��
+      type: diff_drive_controller/DiffDriveController
+   # velocity_controller:      # ���������ᣨjoint_1��
+    #  type: velocity_controllers/JointGroupVelocityController
+    ## �������������ʱ������ע��/ɾ����������ر�����
+    position_controller:
+      type: position_controllers/JointGroupPositionController
+    # trajectory_controller:
+    #   type: joint_trajectory_controller/JointTrajectoryController
+    # effort_controller:
+    #   type: effort_controllers/JointGroupEffortController
+    ## -------------------------- ���̲����ֿ��������ã�joint_2/joint_3�� --------------------------
+diffbot_base_controller:
+  ros__parameters:
+    use_stamped: true
+    cmd_vel_topic: /cmd_vel_stamped  # �����ֵ��ٶ�����⣨6άTwist��
+    left_wheel_names: ["joint_2"]    # ���ֹؽ�
+    right_wheel_names: ["joint_3"]   # ���ֹؽ�
+    wheel_separation: 0.4625         # �־ࣨ����ʵ�ʻ������޸ģ�
+    wheel_radius: 0.08               # �־�������ʵ�ʻ������޸ģ�
+    open_loop: true                  # �������ƣ��޷���ʱ���ã�
+    cmd_vel_timeout: 5.0             # ���ʱʱ��
+    wheel_separation_multiplier: 1.0
+    left_wheel_radius_multiplier: 1.0
+    right_wheel_radius_multiplier: 1.0
+    publish_rate: 50.0
+    odom_frame_id: odom
+    base_frame_id: base_link
+    pose_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.01]
+    twist_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.01]
+    publish_tf: false
+    enable_odom_tf: false
+    
+    ## �������ٶ�/���ٶ�����
+    linear.x.has_velocity_limits: true
+    linear.x.has_acceleration_limits: true
+    linear.x.max_velocity: 1.0       # ������ٶȣ���/�룩
+    linear.x.min_velocity: -1.0
+    linear.x.max_acceleration: 10.0
+    angular.z.has_velocity_limits: true
+    angular.z.has_acceleration_limits: true
+    angular.z.max_velocity: 1.0      # �����ٶȣ�rad/�룩
+    angular.z.min_velocity: -1.0
+    angular.z.max_acceleration: 10.0
+    angular.z.min_acceleration: -10.0
+
+# -------------------------- �������ٶȿ��������ã�joint_1�� --------------------------
+# velocity_controller:
+#   ros__parameters:
+#     joints:
+#     - joint_1  # ����������ؽڣ�����Ͳ����ֹؽڳ�ͻ
+#     command_interfaces:
+#     - velocity  # ������Ŀ��ƽӿڣ��ٶȣ�
+#     state_interfaces:
+#     - position  # �������״̬������λ�ã�
+#     - velocity  # �������״̬�������ٶȣ�
+#     # ��ѡ��������������ٶ����ƣ���ֹ����/���٣�
+#     max_velocity: 1  # m/��
+#     min_velocity: -1
+#     # ����λ�����ƣ���xacroƥ�䣩
+#     max_position: 0.5
+#     min_position: 0.0
+
+# ����ѡ�����������Ҫ������λ�ÿ��ƣ�ȡ������ע�Ͳ�����
+position_controller:
+  ros__parameters:
+    joints:
+    - joint_1
+    command_interfaces:
+    - position
+    state_interfaces:
+    - position
+    - velocity
+    # λ�ÿ�������
+    max_position: 5.0
+    min_position: -5.0

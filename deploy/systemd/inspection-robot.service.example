@@ -1,0 +1,14 @@
+[Unit]
+Description=robot
+
+[Service]
+User=liyihan
+WorkingDirectory=/mnt/nvme2t/liyihan/work/inspection_robot
+ExecStart=/bin/bash ./launch.sh
+# StandardOutput=append:/tmp/inspection_robot.log
+# StandardError=append:/tmp/inspection_robot.log
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

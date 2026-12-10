@@ -1,0 +1,7 @@
+build
+Log/*
+!Log/.gitkeep
+.vscode/c_cpp_properties.json
+.vscode/settings.json
+PCD/*
+!PCD/.gitkeep

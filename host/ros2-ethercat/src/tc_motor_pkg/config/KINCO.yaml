@@ -1,0 +1,29 @@
+# Configuration file for KINCO drive
+vendor_id: 0x00681168
+product_id: 0x00464445 # Product code
+assign_activate: 0x0300 # DC Synch register
+auto_fault_reset: true # true = automatic fault reset, false = fault reset on rising edge command interface "reset_fault" 
+
+rpdo:  # RxPDO = receive PDO Mapping
+  - index: 0x1600
+    channels:
+      # 修正1：控制字默认0x0F（自动使能）
+      - {index: 0x6040, sub_index: 0, type: uint16, command_interface: control_word, default: 0} #control word
+      # 修正2：添加default:1（强制PP模式）+ 格式补空格
+      - {index: 0x6060, sub_index: 0, type: int8, command_interface: mode_of_operation} # Mode of operation
+      # 格式补空格（无功能影响，规范）
+      - {index: 0x607a, sub_index: 0, type: int32, command_interface: position, default: 0 ,factor: 10000000} #target position
+      # 修正6：新增command_interface，规范参数
+      - {index: 0x6081, sub_index: 0, type: uint32, command_interface: profile_velocity, default: 17895000}
+     # - {index: 0x60ff, sub_index: 0, type: int32,command_interface: velocity, default: 0,factor: 2863272}
+
+tpdo:  # TxPDO = transmit PDO Mapping
+  - index: 0x1a00
+    channels:
+      - {index: 0x603f, sub_index: 0, type: uint16, state_interface: error_code}
+      # 修正7：添加state_interface，规范参数
+      - {index: 0x6041, sub_index: 0, type: uint16, state_interface: status_word, publish_topic: "/status_word/feedback"}  # Status word
+      - {index: 0x6061, sub_index: 0, type: int8, state_interface: mode_of_operation}  # Mode of operation display
+      # 修正3：actor改为factor（核心！）
+      - {index: 0x6064, sub_index: 0, type: int32, state_interface: position,factor: 10e-8}  # Position actual value
+      - {index: 0x606c, sub_index: 0, type: int32, state_interface: velocity,factor: 1.7895e-8}   # Velocity actual values

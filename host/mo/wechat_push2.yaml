@@ -1,0 +1,99 @@
+presets:
+  "sz1-1":
+    selected_values:
+
+      "1-1-1":
+        name: "1号仪表"
+        min: 40.0
+        max: 90.0
+
+      "2-1-1":
+        name: "2号仪表"
+        min: 40.0
+        max: 90.0
+
+  "sz1-2":
+    selected_values:
+
+      "1-1-1":
+        name: "3号仪表"
+        min: 0.08
+        max: 0.18
+
+      "2-1-1":
+        name: "4号仪表"
+        min: 0.05
+        max: 0.09
+
+      "3-1-1":
+        name: "5号仪表"
+        min: 0.03
+        max: 0.12
+
+  "sz2-1":
+    selected_values:
+
+      "1-1-1":
+        name: "6号仪表"
+        min: 90
+        max: 100
+
+      "2-1-1":
+        name: "7号仪表"
+        min: 90.0
+        max: 100.0
+
+      "3-1-1":
+        name: "8号仪表"
+        min: 140.0
+        max: 160.0
+      "4-1-1":
+        name: "9号仪表"
+        min: 60.0
+        max: 90.0
+
+  "sz2-2":
+    selected_values:
+      "1-1-1":
+        name: "10号仪表"
+        min: 0.33
+        max: 0.37
+
+      "2-1-1":
+        name: "11号仪表"
+        min: 40.0
+        max: 90.0
+
+      "3-1-1":
+        name: "12号仪表"
+        min: 40.0
+        max: 90.0
+
+      "4-1-1":
+        name: "13号仪表"
+        min: 65.0
+        max: 90.0
+
+      "5-1-1":
+        name: "14号仪表"
+        min: 400.0
+        max: 600.0
+
+      "6-1-1":
+        name: "15号仪表"
+        min: 400.0
+        max: 600.0
+
+  "sz3-1":
+    selected_values:
+
+      "1-1-1":
+        name: "16号仪表"
+        min: 90.0
+        max: 100.0
+
+      "2-1-1":
+        name: 17号仪表"
+        min: 90.0
+        max: 100.0
+

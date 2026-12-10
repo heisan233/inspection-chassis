@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camera Web Tool</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --panel: #16213e;
+    --border: #0f3460;
+    --text: #e0e0e0;
+    --accent: #e94560;
+    --accent2: #0f9b8e;
+    --btn-bg: #1a3a5c;
+    --btn-hover: #23507a;
+    --btn-active: #e94560;
+    --input-bg: #0d1b36;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  .ptz-status { font-size: 13px; color: #8ab4d6; }
+  .ptz-status span { margin-left: 12px; }
+  .ptz-status .val { color: #4fc3f7; font-weight: 600; }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding: 8px 16px 12px;
+    gap: 8px;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .toolbar .spacer { flex: 1; }
+
+  .viewer {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    background: #000;
+    border-radius: 4px;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .viewer img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .viewer .placeholder {
+    align-self: center;
+    color: #555;
+    font-size: 14px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 4px;
+    padding: 10px 14px;
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+  }
+  .panel-group { display: flex; align-items: center; gap: 8px; }
+  .panel-group label { font-size: 13px; color: #8ab4d6; white-space: nowrap; }
+
+  button {
+    border: 1px solid var(--border);
+    background: var(--btn-bg);
+    color: var(--text);
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--btn-hover); }
+  button.active { background: var(--accent2); border-color: var(--accent2); }
+  button.accent2.active { background: var(--accent2); border-color: var(--accent2); }
+
+  input[type="range"] {
+    width: 120px;
+    accent-color: var(--accent2);
+  }
+  input[type="text"] {
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 13px;
+    width: 220px;
+  }
+  .val-tag {
+    font-size: 13px;
+    color: var(--accent2);
+    font-weight: 600;
+    min-width: 36px;
+    text-align: center;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f9b8e;
+    color: #fff;
+    padding: 8px 20px;
+    border-radius: 4px;
+    font-size: 13px;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .toast.error { background: #c62828; }
+
+  .switch-group { display: flex; align-items: center; gap: 8px; }
+  .switch-group label { cursor: pointer; }
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #3a3a5c;
+    border-radius: 24px;
+    transition: 0.2s;
+  }
+  .switch .slider:before {
+    content: "";
+    position: absolute;
+    height: 18px; width: 18px;
+    left: 3px; bottom: 3px;
+    background: #e0e0e0;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+  .switch input:checked + .slider {
+    background: var(--accent2);
+  }
+  .switch input:checked + .slider:before {
+    transform: translateX(20px);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Camera Web Tool</h1>
+  <div class="ptsz-status" id="ptz">
+    云台 P: <span class="val" id="ptz-p">--</span>
+    T: <span class="val" id="ptz-t">--</span>
+    Z: <span class="val" id="ptz-z">--</span>
+    <span id="ptz-moving" style="display:none;color:#ff9800"> ● 移动中</span>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div class="switch-group">
+      <label for="btn-inference" style="font-size:13px">模型推理</label>
+      <label class="switch">
+        <input type="checkbox" id="btn-inference" onchange="toggleInference()">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <span class="spacer"></span>
+    <button id="btn-self-test" onclick="triggerSelfTest()">硬件自检</button>
+    <span id="self-test-status" style="font-size:12px;color:#ff9800;display:none"></span>
+  </div>
+
+  <div class="viewer">
+    <img id="stream" src="/api/stream" alt="camera stream">
+    <div class="placeholder" id="placeholder" style="display:none">等待画面...</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-group">
+      <label>保存目录</label>
+      <input type="text" id="save-dir" onchange="setSaveDir()">
+    </div>
+
+    <div class="panel-group">
+      <button id="btn-save" onclick="saveFrame()">保存当前帧</button>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentMode = 'raw';
+
+function $(id) { return document.getElementById(id); }
+
+function toast(msg, err) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + (err ? 'error' : '');
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+async function toggleInference() {
+  const checked = $('btn-inference').checked;
+  const next = checked ? 'annotated' : 'raw';
+  const res = await fetch('/api/mode?mode=' + next, { method: 'POST' });
+  if (!res.ok) {
+    toast('切换失败: ' + await res.text(), true);
+    $('btn-inference').checked = !checked;
+    return;
+  }
+  currentMode = next;
+  const stream = $('stream');
+  stream.src = '/api/stream?_=' + Date.now();
+}
+
+function reloadStream() {
+  $('stream').src = '/api/stream?_=' + Date.now();
+}
+
+async function saveFrame() {
+  $('btn-save').disabled = true;
+  try {
+    const res = await fetch('/api/save', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      toast('已保存: ' + data.path);
+    } else {
+      toast(data.message || '保存失败', true);
+    }
+  } catch (e) {
+    toast('保存请求失败', true);
+  }
+  $('btn-save').disabled = false;
+}
+
+async function fetchPtz() {
+  try {
+    const res = await fetch('/api/ptz');
+    const data = await res.json();
+    if (data.p != null) {
+      $('ptz-p').textContent = data.p;
+      $('ptz-t').textContent = data.t;
+      $('ptz-z').textContent = data.z;
+      $('ptz-moving').style.display = data.moving ? 'inline' : 'none';
+    }
+  } catch (e) { /* 静默失败 */ }
+}
+
+async function loadSaveDir() {
+  try {
+    const res = await fetch('/api/save-dir');
+    const data = await res.json();
+    $('save-dir').value = data.path || '';
+  } catch (e) { /* 静默 */ }
+}
+
+async function setSaveDir() {
+  const path = $('save-dir').value.trim();
+  if (!path) return;
+  try {
+    const res = await fetch('/api/save-dir?path=' + encodeURIComponent(path), { method: 'POST' });
+    const data = await res.json();
+    if (data.path) toast('保存目录: ' + data.path);
+  } catch (e) { toast('设置失败', true); }
+}
+
+let selfTestTimer = null;
+
+async function triggerSelfTest() {
+  const btn = $('btn-self-test');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/self-test?wait_time=90', { method: 'POST' });
+    const data = await res.json();
+    if (data.ok) {
+      toast(data.message);
+      pollSelfTestStatus();
+    } else {
+      toast('自检启动失败', true);
+      btn.disabled = false;
+    }
+  } catch (e) {
+    toast('自检请求失败', true);
+    btn.disabled = false;
+  }
+}
+
+function pollSelfTestStatus() {
+  const status = $('self-test-status');
+  status.style.display = 'inline';
+  status.textContent = '自检运行中...';
+  const btn = $('btn-self-test');
+
+  selfTestTimer = setInterval(async () => {
+    try {
+      const res = await fetch('/api/self-test');
+      const data = await res.json();
+      if (!data.running) {
+        clearInterval(selfTestTimer);
+        selfTestTimer = null;
+        status.textContent = data.message || '自检完成';
+        toast(data.message || '自检完成');
+        btn.disabled = false;
+        fetchPtz();
+      }
+    } catch (e) { /* 静默 */ }
+  }, 2000);
+}
+
+// 启动
+loadSaveDir();
+// PTZ 定时刷新
+fetchPtz();
+setInterval(fetchPtz, 2000);
+
+// 图片加载出错时显示占位
+$('stream').onerror = function() {
+  $('stream').style.display = 'none';
+  $('placeholder').style.display = 'block';
+};
+$('stream').onload = function() {
+  $('stream').style.display = 'block';
+  $('placeholder').style.display = 'none';
+};
+</script>
+</body>
+</html>

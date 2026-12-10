@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>controller_log</name>  <!-- 包名改为controller_log -->
+  <version>0.0.0</version>
+  <description>控制器系统的日志记录功能包，用于记录话题消息和报警信息，支持日志文件容量限制</description>  <!-- 描述更新 -->
+  <maintainer email="forlinx@example.com">你的名字</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>pytest</test_depend>
+
+  <depend>sensor_msgs</depend>    <!-- JointState消息所在包 -->
+  <depend>nav_msgs</depend>       <!-- Odometry消息所在包 -->
+  <depend>geometry_msgs</depend>  <!-- Twist消息所在包 -->
+  <depend>control_msgs</depend>   <!-- JointTrajectoryControllerState消息所在包 -->
+  
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

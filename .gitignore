@@ -1,0 +1,18 @@
+# 本機部署值及執行時憑證
+.env
+.env.*
+!.env.example
+/host/inspection_robot/config/app.yaml
+
+# 建置、執行或快取產物
+build/
+install/
+log/
+logs/
+run_logs/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+temp_photos/

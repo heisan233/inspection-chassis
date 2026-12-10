@@ -1,0 +1,31 @@
+zmq:
+  bind_address: tcp://*:8091
+  vm_model_address: tcp://127.0.0.1:8092
+  vm_locator_address: tcp://127.0.0.1:8092
+  vm_reader_address: tcp://127.0.0.1:8093
+  recv_timeout_ms: 10000
+
+detection:
+  save_image: false
+  image_dir: /mnt/nvme2t/liyihan/data/cam/images
+  image_rotation:
+    1-1: 90
+    1-2: 90
+    3-1: 90
+    4-1: 90
+    5-1: 90
+    5-2: 90
+
+vision_pipeline:
+  config_path: inspection_vision/config/app.yaml
+
+hik_camera:
+  ip: 192.168.192.19
+  user: admin
+  password: ""
+  channel: 1
+
+pelco_d:
+  port: /dev/ttyTHS1
+  baudrate: 9600
+  address: 1

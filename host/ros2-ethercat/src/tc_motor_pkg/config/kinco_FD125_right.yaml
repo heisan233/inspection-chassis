@@ -1,0 +1,100 @@
+# Configuration file for xinje DS5C1 drive
+vendor_id: 0x00681168
+product_id: 0x00464445 # Product codevelocity
+assign_activate: 0x0300 # DC Synch register
+auto_fault_reset: true # true = automatic fault reset, false = fault reset on rising edge command interface "reset_fault" 
+# 故障自动重置
+
+rpdo:  # RxPDO = receive PDO Mapping
+  - index: 0x1600
+    channels:
+      - {index: 0x6040, sub_index: 0, type: uint16, default: 0}  # Control word
+      #- {index: 0x607a, sub_index: 0, type: int32, command_interface: position, default: .nan}  # Target position
+      # - {index: 0x6081, sub_index: 0, type: uint32, command_interface: velocity, default: 10} #轮廓运行速度
+      # - {index: 0x60ff, sub_index: 0, type: int32, command_interface: velocity} #轮廓运行速度178954.5
+      # - {index: 0x60ff, sub_index: 0, type: int32, command_interface: velocity,factor: 178954.5} #轮廓运行速度178954.5
+      - {index: 0x60ff, sub_index: 0, type: int32, command_interface: velocity,factor: 2863272} #轮廓运行速度178954.5
+      #- {index: 0x60ff, sub_index: 0, type: int32, default: 10} #轮廓运行速度
+      - {index: 0x6060, sub_index: 0, type: int8} # Mode of operation
+tpdo:  # TxPDO = transmit PDO Mapping
+  - index: 0x1a00
+    channels:
+      - {index: 0x6041, sub_index: 0, type: uint16}  # Status word
+      - {index: 0x6064, sub_index: 0, type: int32, state_interface: position }  # Position actual value
+      - {index: 0x606c, sub_index: 0, type: int32, state_interface: velocity }   # Velocity actual value
+      # - {index: 0x6077, sub_index: 0, type: int16, state_interface: effort}  # Torque actual value
+      - {index: 0x6061, sub_index: 0, type: int8}  # Mode of operation display
+#factor:比例因子
+#状态位置转换-编码器一个脉冲对应的移动距离 ，本例中编码器分辨率为131072,电机减速比为1:80,等于131027*80/2pi = 5.992e-7
+#状态速度转换-编码器一个脉冲对应的速度，本例中编码器分辨率为131072,电机减速比为1:80,等于131027*80/2pi = 5.992e-7
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# vendor_id: 0x00681168
+# product_id: 0x00464445 # Product code（确认与硬件一致，通过 ethercat slaves 验证）
+# assign_activate: 0x0300 # DC Synch register（与硬件手册匹配，无需改）
+# auto_fault_reset: true # 故障自动复位（与TC300E差异，符合硬件特性，正确）
+
+# # RPDO（接收控制命令，对应 joint_2，索引0x1601与joint_1错开）
+# rpdo:
+#   - index: 0x1601
+#     channels:
+#       # 1. 控制字（必须配置，CIA402驱动核心指令）
+#       - { index: 0x6040, sub_index: 0, type: uint16, default: 0 } # Control word（使能/停止依赖）
+#       # 2. 运行模式：默认PV模式（与XACRO中 joint_2 的 operation_mode=3 匹配）
+#       - { index: 0x6060, sub_index: 0, type: int8, default: 3 } # Mode of operation（3=PV轮廓速度模式）
+#       # 3. 目标位置：加 joint_2/ 前缀，factor=5.992e-7（与joint_1一致，若硬件参数相同）
+#       - { index: 0x607a, sub_index: 0, type: int32, command_interface: "joint_2/position", default: .nan, factor: 5.992e-7 }
+#       # 4. 目标速度：加 joint_2/ 前缀，PV模式核心接口，必须配置
+#       - { index: 0x60ff, sub_index: 0, type: int32, command_interface: "joint_2/velocity", default: 0, factor: 5.992e-7 }
+
+# # TPDO（发送状态，对应 joint_2，索引0x1a01与joint_1错开）
+# tpdo:
+#   - index: 0x1a01
+#     channels:
+#       # 1. 状态字：加 joint_2/ 前缀，驱动获取电机状态
+#       - { index: 0x6041, sub_index: 0, type: uint16, state_interface: "joint_2/status_word" }
+#       # 2. 运行模式显示：加 joint_2/ 前缀，确认当前模式
+#       - { index: 0x6061, sub_index: 0, type: int8, state_interface: "joint_2/mode_of_operation" }
+#       # 3. 实际位置：加 joint_2/ 前缀，factor=5.992e-7（脉冲→rad，与硬件参数匹配）
+#       - { index: 0x6064, sub_index: 0, type: int32, state_interface: "joint_2/position", factor: 5.992e-7 }
+#       # 4. 实际速度：加 joint_2/ 前缀，factor与位置一致
+#       - { index: 0x606c, sub_index: 0, type: int32, state_interface: "joint_2/velocity", factor: 5.992e-7 }
+#       # 5. 实际转矩（若需转矩控制，可添加，否则注释）
+#       # - { index: 0x6077, sub_index: 0, type: int16, state_interface: "joint_2/effort" }
+
+# # 比例因子说明（保留注释）
+# # factor=5.992e-7：编码器分辨率131072 × 减速比80 → 2π/(131072×80) ≈ 5.992e-7 rad/脉冲
+# # 若Kinco MD的分辨率/减速比与TC300E不同，需重新计算factor（公式：factor=2π/(分辨率×减速比)）

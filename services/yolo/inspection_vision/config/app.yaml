@@ -1,0 +1,15 @@
+models:
+  frame: ../resource/m1.pt
+  screen: ../resource/m2.pt
+  chars: ../resource/m3.pt
+classes:
+  frame: classes_1.json
+  screen: classes_2.json
+  chars: classes_3.json
+output:
+  save_raw_image: true
+  save_detected_image: true
+  save_detected_data: true
+  raw_image_dir: ../result/raw
+  detected_image_dir: ../result/detected
+  detected_data_dir: ../result/data

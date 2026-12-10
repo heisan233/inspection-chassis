@@ -1,0 +1,8 @@
+.codex
+
+docs/
+__pycache__/
+/navigation/maps/*
+# 保留實車地圖和啟動用的佔位地圖。
+!/navigation/maps/Exhibition_1.*
+!/navigation/maps/placeholder_map.*

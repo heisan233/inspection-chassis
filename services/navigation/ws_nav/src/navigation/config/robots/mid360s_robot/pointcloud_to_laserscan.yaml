@@ -1,0 +1,17 @@
+pointcloud_to_laserscan:
+  ros__parameters:
+    target_frame: base_link
+    transform_tolerance: 0.1
+    # FAST_LIO 内部以 imu_link 为 body frame，但 /odom_lio 对外保持 odom -> base_link。
+    # base_link 已设在离地约 0m 的位置，因此高度值直接对应离地高度。
+    min_height: 0.1
+    max_height: 2.0
+    angle_min: -3.14159
+    angle_max: 3.14159
+    angle_increment: 0.00872
+    scan_time: 0.1
+    range_min: 0.05
+    range_max: 30.0
+    use_inf: true
+    inf_epsilon: 1.0
+    queue_size: 16

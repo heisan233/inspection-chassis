@@ -1,0 +1,17 @@
+[Unit]
+Description=Nav Core
+After=network.target time-sync.target
+Wants=time-sync.target
+
+[Service]
+Type=simple
+User=liyihan
+EnvironmentFile=/etc/ros/fastdds/ros2_fastdds.env
+ExecStart=/bin/bash -c 'source /opt/ros/humble/setup.bash && source /mnt/nvme2t/liyihan/work/nav/ws_nav/install/setup.bash && exec /mnt/nvme2t/liyihan/work/nav/ws_nav/src/scripts/nav.sh'
+Restart=always
+RestartSec=10
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

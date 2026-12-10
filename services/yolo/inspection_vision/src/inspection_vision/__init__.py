@@ -1,0 +1,2 @@
+"""Inspection vision pipeline package."""
+

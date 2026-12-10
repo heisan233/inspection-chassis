@@ -1,0 +1,44 @@
+# Configuration file for xinje DS5C1 drive
+# vendor_id: 0x00100000
+# product_id: 0x000c0112 # Product code TC20E
+vendor_id: 0x00075500
+product_id: 0x00000002 # Product code TC300E
+assign_activate: 0x0300 # DC Synch register
+auto_fault_reset: false # true = automatic fault reset, false = fault reset on rising edge command interface "reset_fault" 
+# 故障自动重置
+# sdo: # sdo data to be transferred at drive startup
+#   - { index: 0x1c32, sub_index: 1, type: int16, value: 2 } # Set interpolation time for cyclic modes to 10 ms
+#   - { index: 0x1c33, sub_index: 1, type: int16, value: 2 } # Set base 10-5s
+sdo:
+#1个脉冲等于0.001弧分
+  # - { index: 0x6091, sub_index: 0x01, type: uint32, value: 667561} #电子齿轮比分子
+  # - { index: 0x6091, sub_index: 0x02, type: uint32, value: 400} #电子齿轮比分母
+  - { index: 0x607D, sub_index: 0x01, type: int32, value: -5242880}
+  - { index: 0x607D, sub_index: 0x02, type: int32, value: 5242880}
+rpdo: # RxPDO = receive PDO 4 Mapping
+  - index: 0x1600
+    channels: #必须配置
+      - { index: 0x6040, sub_index: 0, type: uint16, command_interface: control_word, default: 0} # 控制字      
+      - { index: 0x6060, sub_index: 0, type: int8} #Modes of operation #
+      # - { index: 0x607a, sub_index: 0, type: int32, command_interface: position, default: .nan }
+      # - { index: 0x60ff, sub_index: 0, type: int32, command_interface: velocity, default: 0}
+      - { index: 0x607a, sub_index: 0, type: int32, command_interface: position, default: .nan ,factor: 1668455.5} # 目标位置
+      - { index: 0x60ff, sub_index: 0, type: int32, command_interface: velocity, default: 0 ,factor: 1668455.5} # 速度模式目标速度
+      # - { index: 0x6081, sub_index: 0, type: int32, command_interface: velocity, default: 1000} #轮廓运行速度
+      - { index: 0x6071, sub_index: 0, type: int16, command_interface: effort, default: 0} # 目标转矩
+      - { index: 0x60b0, sub_index: 0, type: int32, default: 0}
+      - { index: 0x60b1, sub_index: 0, type: int32, default: 0}
+      - { index: 0x60b2, sub_index: 0, type: int16, default: 0}
+#命令位置转换-
+tpdo: # TxPDO = transmit PDO 4 Mapping
+  - index: 0x1a00
+    channels: #必须配置
+      - { index: 0x6041, subindex: 0, type: uint16,state_interface: status_word }   # Statusword
+      - { index: 0x6061, subindex: 0, type: int8 ,state_interface: mode_of_operation}    # Modes of operation display
+      - { index: 0x6064, subindex: 0, type: int32 ,state_interface: position,factor: 5.992e-7}   # Position actual value
+      - { index: 0x606C, subindex: 0, type: int32 ,state_interface: velocity,factor: 5.992e-7}   # Velocity actual value
+      # - { index: 0x6077, subindex: 0, type: uint16 ,state_interface: effort }   # Torque actual value
+
+#factor:比例因子
+#状态位置转换-编码器一个脉冲对应的移动距离 ，本例中编码器分辨率为131072,电机减速比为1:80,等于131027*80/2pi = 5.992e-7
+#状态速度转换-编码器一个脉冲对应的速度，本例中编码器分辨率为131072,电机减速比为1:80,等于131027*80/2pi = 5.992e-7

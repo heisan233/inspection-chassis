@@ -1,0 +1,11 @@
+<library path="final_pose_controller">
+  <class
+    name="navigation::FinalPoseController"
+    type="navigation::FinalPoseController"
+    base_class_type="nav2_core::Controller">
+    <description>
+      Wraps a primary Nav2 controller and takes over near the goal to finish
+      differential-drive xy/yaw alignment with explicit tolerances.
+    </description>
+  </class>
+</library>

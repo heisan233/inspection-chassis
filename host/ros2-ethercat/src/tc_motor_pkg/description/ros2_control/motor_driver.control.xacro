@@ -1,0 +1,268 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:macro name="motor_drive">  
+        <!-- ####################################################################### -->
+        <!-- 1. joint_config 宏拆分：仅保留连杆连接关系和接口，移除 ec_module -->
+        <!-- ####################################################################### -->
+        <xacro:macro name="joint_config" 
+                     params="name parent_link child_link x y z axis_xyz"> <!-- 添加轴方向参数 -->
+            <joint name="${name}" type="continuous">
+                <!-- 仅保留连杆连接配置（供robot_state_publisher解析） -->
+                <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+                <parent link="${parent_link}"/>
+                <child link="${child_link}"/>
+                <axis xyz="${axis_xyz}"/>
+
+                <!-- 仅保留接口声明（与ros2_control内部匹配，不包含ec_module） -->
+                <state_interface name="position"/>
+                <state_interface name="velocity"/>
+                <state_interface name="effort"/>
+                <command_interface name="position"/>
+                <command_interface name="velocity"/>
+                <command_interface name="effort"/>
+                <command_interface name="reset_fault"/>
+            </joint>
+        </xacro:macro>
+
+        <!-- ####################################################################### -->
+        <!-- 2. 新增：电机模块配置宏（ec_module_config），专门用于ros2_control内部 -->
+        <!-- ####################################################################### -->
+        <xacro:macro name="ec_module_config" 
+                     params="name position operation_mode max_position min_position slave_config motor_model">
+            <ec_module name="${motor_model}"> <!-- 电机模块配置（供EtherCAT驱动识别） -->
+                <plugin>ethercat_generic_plugins/EcCiA402Drive</plugin>
+                <param name="alias">0</param> 
+                <param name="position">${position}</param> <!-- 从站地址 -->
+                <param name="mode_of_operation">${operation_mode}</param> 
+                <param name="slave_config">${slave_config}</param>
+            </ec_module>
+
+            <!-- 针对joint_1的位置限制（原xacro:if逻辑保留） -->
+            <xacro:if value="${position == 0}">
+                <command_interface name="position">
+                    <param name="min">${min_position}</param>
+                    <param name="max">${max_position}</param>
+                </command_interface>
+            </xacro:if>
+        </xacro:macro>
+
+        <!-- ####################################################################### -->
+        <!-- 3. 连杆定义（添加升降轴连杆） -->
+        <!-- ####################################################################### -->
+        <link name="base_link">
+            <!-- 添加base_link的基本属性 -->
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <box size="0.5 0.5 0.1"/>
+                </geometry>
+                <material name="gray">
+                    <color rgba="0.5 0.5 0.5 1.0"/>
+                </material>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <box size="0.5 0.5 0.1"/>
+                </geometry>
+            </collision>
+            <inertial>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <mass value="10.0"/>
+                <inertia ixx="0.1" ixy="0" ixz="0" iyy="0.1" iyz="0" izz="0.1"/>
+            </inertial>
+        </link>
+        
+        <link name="joint_2_wheel_link">
+            <!-- 车轮1连杆 -->
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <cylinder radius="0.05" length="0.02"/>
+                </geometry>
+                <material name="black">
+                    <color rgba="0.0 0.0 0.0 1.0"/>
+                </material>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <cylinder radius="0.05" length="0.02"/>
+                </geometry>
+            </collision>
+            <inertial>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <mass value="0.5"/>
+                <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/>
+            </inertial>
+        </link>
+        
+        <link name="joint_3_wheel_link">
+            <!-- 车轮2连杆 -->
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <cylinder radius="0.05" length="0.02"/>
+                </geometry>
+                <material name="black">
+                    <color rgba="0.0 0.0 0.0 1.0"/>
+                </material>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <cylinder radius="0.05" length="0.02"/>
+                </geometry>
+            </collision>
+            <inertial>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <mass value="0.5"/>
+                <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/>
+            </inertial>
+        </link>
+        
+        <!-- 新增升降轴连杆 -->
+        <link name="joint_1_lift_link">
+            <visual>
+                <origin xyz="0 0 0.25" rpy="0 0 0"/>
+                <geometry>
+                    <cylinder radius="0.02" length="0.5"/>
+                </geometry>
+                <material name="blue">
+                    <color rgba="0.0 0.0 1.0 1.0"/>
+                </material>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0.25" rpy="0 0 0"/>
+                <geometry>
+                    <cylinder radius="0.02" length="0.5"/>
+                </geometry>
+            </collision>
+            <inertial>
+                <origin xyz="0 0 0.25" rpy="0 0 0"/>
+                <mass value="1.0"/>
+                <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/>
+            </inertial>
+        </link>
+
+        <!-- ####################################################################### -->
+        <!-- 4. 外部关节定义（添加升降轴关节） -->
+        <!-- ####################################################################### -->
+        <xacro:joint_config 
+            name="joint_2" 
+            parent_link="base_link" 
+            child_link="joint_2_wheel_link"
+            x="0.0" y="0.23125" z="0.0"
+            axis_xyz="0 1 0"
+        />
+
+        <xacro:joint_config 
+            name="joint_3" 
+            parent_link="base_link" 
+            child_link="joint_3_wheel_link"
+            x="0.0" y="-0.23125" z="0.0"
+            axis_xyz="0 1 0"
+        />
+        
+        <!-- 新增升降轴关节，设置为prismatic类型（直线运动） -->
+        <joint name="joint_1" type="prismatic">
+            <origin xyz="0.0 0.0 0.0" rpy="0 0 0"/>
+            <parent link="base_link"/>
+            <child link="joint_1_lift_link"/>
+            <axis xyz="0 0 1"/>
+            <limit lower="-5.0" upper="5.0" effort="100.0" velocity="1.0"/>
+        </joint>
+
+        <!-- ####################################################################### -->
+        <!-- 5. ros2_control内部配置（添加joint3配置） -->
+        <!-- ####################################################################### -->
+        <ros2_control name="motor_drive" type="system">
+            <hardware>
+                <plugin>ethercat_driver/EthercatDriver</plugin>
+                <param name="master_id">0</param>
+                <param name="control_frequency">500</param>
+            </hardware>
+                 <!-- 新增joint_1：升降轴配置 -->
+            <joint name="joint_1">
+                <state_interface name="position"/>
+                <state_interface name="velocity"/>
+                <state_interface name="effort"/>
+                <command_interface name="position"/>
+                <command_interface name="velocity"/>
+                <command_interface name="effort"/>
+                <command_interface name="reset_fault"/>   
+                <!-- 升降轴需要设置位置限制 -->
+                <!-- 电机模块配置：position=1, operation_mode=1 (PP模式) -->
+                <!-- # 与xacro的limit lower一致-->
+                <!--# 与xacro的limit upper一致-->
+                <xacro:ec_module_config 
+                    name="joint_1" 
+                    position="1"
+                    operation_mode="1"
+                    max_position="99999999993.14" 
+                    min_position="-99999999993.14"
+                    slave_config="$(find tc_motor_pkg)/config/KINCO.yaml"
+                    motor_model="KINCO"
+                />
+            </joint>
+            <!-- joint_2：接口+电机模块配置 -->
+            <joint name="joint_2">
+                <state_interface name="position"/>
+                <state_interface name="velocity"/>
+                <state_interface name="effort"/>
+                <command_interface name="position"/>
+                <command_interface name="velocity"/>
+                <command_interface name="effort"/>
+                <command_interface name="reset_fault"/>
+                
+                <xacro:ec_module_config 
+                    name="joint_2" 
+                    position="2" 
+                    operation_mode="9"  
+                    max_position="99999999993.14" 
+                    min_position="-99999999993.14"
+                    slave_config="$(find tc_motor_pkg)/config/kinco_MD.yaml"  
+                    motor_model="TC200E"  
+                />
+            </joint>
+
+            <!-- joint_3：接口+电机模块配置 -->
+            <joint name="joint_3">
+                <state_interface name="position"/>
+                <state_interface name="velocity"/>
+                <state_interface name="effort"/>
+                <command_interface name="position"/>
+                <command_interface name="velocity"/>
+                <command_interface name="effort"/>
+                <command_interface name="reset_fault"/>
+                
+                <xacro:ec_module_config 
+                    name="joint_3" 
+                    position="3" 
+                    operation_mode="9"  
+                    max_position="9999999993.14" 
+                    min_position="-99999999993.14"
+                    slave_config="$(find tc_motor_pkg)/config/kinco_MD.yaml"
+                    motor_model="KincoMD"
+                />
+            </joint>
+            
+ 
+          <!-- ########################################## -->
+        </ros2_control>
+
+    </xacro:macro> 
+
+    <!-- 控制模式注释 -->
+    <!-- 
+    1：轮廓位置控制模式（PP）
+    3：轮廓速度控制模式（PV）
+    4：轮廓转矩控制模式（TQ）
+    6：原点回归模式（HM）
+    8：周期同步位置控制模式（CSP）
+    9：周期同步速度控制模式（CSV）
+    10：周期同步扭矩控制模式（CST） 
+    -->
+
+</robot>

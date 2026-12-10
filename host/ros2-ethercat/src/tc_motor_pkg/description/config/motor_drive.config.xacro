@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- 
+机器人配置文件，定义了电机驱动的配置参数
+该文件使用xacro宏语言来定义机器人模型，并包含ROS2控制相关的配置
+ -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="motor_drive">
+
+  <!-- 
+  定义世界坐标系链接，作为机器人模型的根链接
+  在Gazebo等仿真环境中，通常将world作为固定参考系
+ 
+  <link name="world"/>
+  -->
+  <!-- 
+  引入外部的ros2_control配置文件
+  该文件包含了电机驱动的硬件接口和控制器配置信息
+  -->
+  <xacro:include filename="$(find tc_motor_pkg)/description/ros2_control/motor_driver.control.xacro" /> 
+  <!-- <xacro:include filename="$(find tc_motor_pkg)/description/ros2_control/motor_driver.control_copy.xacro" />  -->
+  <!-- <xacro:include filename="$(find tc_motor_pkg)/description/ros2_control/motor_drive.ros2_control.xacro" /> -->
+
+  <!-- 
+  调用motor_drive宏定义，实例化电机驱动配置
+  该宏在引入的文件中定义，用于创建具体的驱动器实例
+  -->
+  <xacro:motor_drive/>
+</robot>

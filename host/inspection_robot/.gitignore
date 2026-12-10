@@ -1,0 +1,14 @@
+*.egg-info/
+build/
+dist/
+.nuitka-cache/
+.cache/
+nuitka-crash-report.xml
+__pycache__/
+*.py[cod]
+
+docs/superpowers/
+log/
+result/
+resource/
+.codex

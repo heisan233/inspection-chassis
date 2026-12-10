@@ -1,0 +1,31 @@
+global_localization_node:
+  ros__parameters:
+    enable_online_localization: true
+    max_initialization_attempts: 1000
+    loc_frequence: 0.15
+    maxpoints_source: 30000
+    maxpoints_target: 120000
+    threshold_fitness: 0.90
+    threshold_fitness_init: 0.80
+    lost_lock_fitness_threshold: 0.2
+    max_consecutive_low_fitness: 3
+    dis_updatemap: 1.0
+    max_online_translation_jump_m: 0.35
+    max_online_yaw_jump_deg: 12.0
+    # ICP 配准方法: 0=Point-to-Point, 1=Point-to-Plane(常用), 2=Generalized ICP(GICP)
+    icp_method: 2
+    # 在线 ICP 低频更新 map->odom 数值，TF 高频按最新 /odom_lio 时间戳重复发布，保持 TF 链时间重叠。
+    map_to_odom_tf_publish_frequency: 20.0
+    topics:
+      input_odom: /odom_lio
+      input_cloud: /cloud_registered_odom
+      initial_pose: /initialpose
+      odom_to_map: /odom2map
+    frames:
+      map: map
+      odom: odom
+      # FAST_LIO 内部以 imu_link 估计，但 /odom_lio 对外保持 odom -> base_link
+      base: base_link
+      # motion 保持为 base_link；open3d_loc 对外继续围绕 base_link 工作
+      motion: base_link
+      imu: imu_link

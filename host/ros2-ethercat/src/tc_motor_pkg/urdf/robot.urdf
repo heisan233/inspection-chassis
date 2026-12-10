@@ -1,0 +1,48 @@
+<?xml version="1.0" ?>
+<robot name="robot"> 
+    <!-- 机器人基础部分 -->
+    <link name="base_link">
+        <!-- 模型外观描述 -->
+        <visual>
+            <origin  rpy="0 0 0" xyz="0 0 0"/>
+            <!-- 几何模型 -->
+            <geometry>
+                <!-- 圆柱体 radius 半径0.1米 高度0.12长度 -->
+                <cylinder radius="0.1" length="0.12"/>
+            </geometry>
+            <!-- 材质 -->
+            <material name="Grey">
+                <color rgba="0.5 0.5 0.5 0.5"/>
+            </material>
+        </visual>
+    </link>
+
+    <!-- 机器人IMU惯性测量模块 -->
+    <link name="imu_link">
+        <!-- 模型外观描述 -->
+        <visual>
+            <origin  rpy="0 0 0" xyz="0 0 0"/>
+            <!-- 几何模型 -->
+            <geometry>
+                <!-- 立方体 radius 半径0.1米 高度0.12长度 -->
+                <box size="0.02 0.02 0.02"/>
+            </geometry>
+            <!-- 材质 -->
+            <material name="Black">
+                <color rgba="0.0 0.0 0.0 1"/>
+            </material>
+        </visual>
+    </link>
+
+    <joint name="imu_joint" type="fixed">
+        <!-- 父坐标系 -->
+        <parent link="base_link"/>
+        <!-- 子坐标系 -->
+        <child link="imu_link"/>
+        <!-- 关节参数 -->
+        <origin rpy="0 0 0" xyz="0.5 0 0.5"/>
+    </joint>
+
+
+</robot>
+

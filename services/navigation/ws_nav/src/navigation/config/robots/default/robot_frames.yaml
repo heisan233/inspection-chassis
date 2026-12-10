@@ -1,0 +1,23 @@
+/**:
+  ros__parameters:
+    frames:
+      map: map
+      odom: odom
+      base: base_link
+      motion: motion_link
+      imu: imu_link
+
+    tf:
+      base_to_imu:
+        xyz: [0.0, 0.0, 0.0]
+        rpy: [0.0, 0.0, 0.0]
+      base_to_motion:
+        xyz: [0.0, 0.0, 0.0]
+        rpy: [0.0, 0.0, 0.0]
+
+    topics:
+      input_odom: /odom_lio
+      input_cloud: /cloud_registered_odom
+      initial_pose: /initialpose
+      odom_to_map: /odom2map
+      scan: /scan
