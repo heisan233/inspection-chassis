@@ -1,0 +1,30 @@
+services:
+  vision:
+    build:
+      context: .
+      dockerfile: Dockerfile.jetson
+      network: host
+    image: inspection-vision:jetson-jp621
+    container_name: inspection-vision
+    command:
+      - python
+      - -m
+      - inspection_vision.zmq_server
+      - --config
+      - /app/config/app.yaml
+      - --bind
+      - tcp://0.0.0.0:8092
+    environment:
+      PYTHONPATH: /app/src
+      PYTHONUNBUFFERED: "1"
+      YOLO_CONFIG_DIR: /tmp/Ultralytics
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - ./resource:/app/resource:ro
+      - ./scripts:/app/scripts:ro
+      - ./result:/app/result
+    network_mode: host
+    runtime: nvidia
+    shm_size: 1gb
+    restart: unless-stopped

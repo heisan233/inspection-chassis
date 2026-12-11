@@ -1,8 +1,10 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
-from inspection_vision.pipeline import MeterReadingPipeline
+from inspection_vision.pipeline import MeterReadingPipeline, UltralyticsModel
 from inspection_vision.postprocess import ClassSpec, Detection
 
 
@@ -17,6 +19,27 @@ class FakeModel:
 
 
 class PipelineTests(unittest.TestCase):
+    def test_ultralytics_call_keeps_model_image_size_and_precision_defaults(self):
+        class FakeYOLO:
+            def __init__(self, model_path):
+                self.model_path = model_path
+                self.predict_kwargs = None
+
+            def predict(self, image, **kwargs):
+                self.predict_kwargs = kwargs
+                return []
+
+        with patch.dict(
+            "sys.modules", {"ultralytics": SimpleNamespace(YOLO=FakeYOLO)}
+        ):
+            model = UltralyticsModel("chars.pt", "cuda:0")
+            model.predict(np.zeros((20, 20, 3), dtype=np.uint8))
+
+        self.assertEqual(
+            model.model.predict_kwargs,
+            {"verbose": False, "device": "cuda:0", "iou": 0.5},
+        )
+
     def test_runs_all_meters_and_screens_and_outputs_ordered_keys(self):
         frame_model = FakeModel(
             [

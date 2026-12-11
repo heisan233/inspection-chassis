@@ -6,8 +6,10 @@ classes:
   frame: classes_1.json
   screen: classes_2.json
   chars: classes_3.json
+runtime:
+  device: cuda:0
 output:
-  save_raw_image: true
+  save_raw_image: false
   save_detected_image: true
   save_detected_data: true
   raw_image_dir: ../result/raw

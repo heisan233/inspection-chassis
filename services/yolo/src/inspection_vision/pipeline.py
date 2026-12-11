@@ -26,13 +26,19 @@ class ModelRunner(Protocol):
 
 
 class UltralyticsModel:
-    def __init__(self, model_path: str | Path):
+    def __init__(self, model_path: str | Path, device: str):
         from ultralytics import YOLO
 
         self.model = YOLO(str(model_path))
+        self.device = device
 
     def predict(self, image: ImageArray) -> list[Detection]:
-        results = self.model.predict(image, verbose=False, iou=0.5)
+        results = self.model.predict(
+            image,
+            verbose=False,
+            device=self.device,
+            iou=0.5,
+        )
         if not results:
             return []
 
@@ -67,9 +73,9 @@ class MeterReadingPipeline:
     @classmethod
     def from_config(cls, config: PipelineConfig) -> "MeterReadingPipeline":
         return cls(
-            UltralyticsModel(config.model_paths["frame"]),
-            UltralyticsModel(config.model_paths["screen"]),
-            UltralyticsModel(config.model_paths["chars"]),
+            UltralyticsModel(config.model_paths["frame"], config.device),
+            UltralyticsModel(config.model_paths["screen"], config.device),
+            UltralyticsModel(config.model_paths["chars"], config.device),
             frame_classes=load_classes(config.class_paths["frame"]),
             screen_classes=load_classes(config.class_paths["screen"]),
             char_classes=load_classes(config.class_paths["chars"]),

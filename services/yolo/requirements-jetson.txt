@@ -1,0 +1,5 @@
+# torch, torchvision, OpenCV, CUDA and cuDNN are supplied by the NVIDIA image.
+# Do not replace the NVIDIA ARM64 builds with generic PC/PyPI wheels.
+pyzmq==27.1.0
+polars==2.2.0
+ultralytics-thop==2.2.5

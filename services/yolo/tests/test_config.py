@@ -32,6 +32,8 @@ class ConfigTests(unittest.TestCase):
                         "  frame: config/classes_1.json",
                         "  screen: config/classes_2.json",
                         "  chars: config/classes_3.json",
+                        "runtime:",
+                        "  device: cuda:0",
                         "output:",
                         "  save_raw_image: true",
                         "  save_detected_image: false",
@@ -48,6 +50,7 @@ class ConfigTests(unittest.TestCase):
 
         self.assertEqual(config.model_paths["frame"], root / "models/frame.pt")
         self.assertEqual(config.class_paths["chars"], root / "config/classes_3.json")
+        self.assertEqual(config.device, "cuda:0")
         self.assertTrue(config.save_raw_image)
         self.assertFalse(config.save_detected_image)
         self.assertTrue(config.save_detected_data)
@@ -60,7 +63,7 @@ class ConfigTests(unittest.TestCase):
 
         self.assertEqual(config.model_paths["frame"], Path("config/../resource/m1.pt"))
         self.assertEqual(config.class_paths["frame"], Path("config/classes_1.json"))
-        self.assertTrue(config.save_raw_image)
+        self.assertFalse(config.save_raw_image)
         self.assertTrue(config.save_detected_image)
         self.assertTrue(config.save_detected_data)
         self.assertEqual(config.raw_image_dir, Path("config/../result/raw"))

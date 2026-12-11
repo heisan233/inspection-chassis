@@ -11,6 +11,7 @@ from .postprocess import ClassSpec
 class PipelineConfig:
     model_paths: dict[str, Path]
     class_paths: dict[str, Path]
+    device: str
     save_raw_image: bool
     save_detected_image: bool
     save_detected_data: bool
@@ -42,6 +43,7 @@ def load_pipeline_config(path: str | Path) -> PipelineConfig:
     model_paths = _resolve_paths(root, raw.get("models", {}))
     class_paths = _resolve_paths(root, raw.get("classes", {}))
     output = raw.get("output", {})
+    runtime = raw.get("runtime", {})
     for section_name, section in [("models", model_paths), ("classes", class_paths)]:
         missing = {"frame", "screen", "chars"} - set(section)
         if missing:
@@ -50,6 +52,7 @@ def load_pipeline_config(path: str | Path) -> PipelineConfig:
     return PipelineConfig(
         model_paths=model_paths,
         class_paths=class_paths,
+        device=str(runtime.get("device", "cuda:0")),
         save_raw_image=_parse_bool(output.get("save_raw_image", "false")),
         save_detected_image=_parse_bool(output.get("save_detected_image", "false")),
         save_detected_data=_parse_bool(output.get("save_detected_data", "false")),
