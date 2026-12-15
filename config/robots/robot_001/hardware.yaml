@@ -1,0 +1,12 @@
+camera:
+  ip: 192.168.192.19
+  user: admin
+  channel: 1
+ptz:
+  baudrate: 9600
+  address: 1
+lift:
+  joint: joint_1
+  home: 0.005
+  top: -0.995
+  travel: -0.005

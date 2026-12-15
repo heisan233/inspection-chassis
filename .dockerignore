@@ -1,0 +1,15 @@
+**
+!common/
+!common/**
+!apps/
+!apps/inspection_manager/
+!apps/inspection_manager/requirements.txt
+!apps/inspection_manager/src/
+!apps/inspection_manager/src/**
+!services/
+!services/inspection_control/
+!services/inspection_control/requirements.txt
+!services/inspection_control/src/
+!services/inspection_control/src/**
+**/__pycache__/
+**/*.pyc

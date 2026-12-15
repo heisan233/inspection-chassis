@@ -1,0 +1,22 @@
+services:
+  navigation:
+    profiles: [navigation]
+    container_name: inspection-navigation
+    image: ${NAV_IMAGE:-inspection-navigation:local}
+    pull_policy: never
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "3"
+    environment:
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-30}"
+      ROS_LOCALHOST_ONLY: "0"
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      FASTRTPS_DEFAULT_PROFILES_FILE: /etc/ros/fastdds/fastdds_udp_only.xml
+      SKIP_DEFAULT_XML: "1"
+    volumes:
+      - ./fastdds:/etc/ros/fastdds:ro

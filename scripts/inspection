@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eu
+cd -- "$(dirname -- "$0")/.."
+exec docker compose exec -T manager python3 -m inspection_manager.cli "$@"

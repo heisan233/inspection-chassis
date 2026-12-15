@@ -1,0 +1,13 @@
+services:
+  vision:
+    command: ["python", "-m", "inspection_vision.zmq_server", "--config", "/app/config/app.yaml", "--bind", "tcp://127.0.0.1:8092"]
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ${DATA_ROOT:-../../data}/vision:/app/result
+    healthcheck:
+      test: ["CMD", "python", "-c", "import zmq; s=zmq.Context.instance().socket(zmq.REQ); s.linger=0; s.rcvtimeo=5000; s.connect('tcp://127.0.0.1:8092'); s.send_json(dict(action='hardware_self_test')); exit(s.recv_json()['code'])"]
+      interval: 45s
+      timeout: 8s
+      start_period: 60s
+      retries: 3

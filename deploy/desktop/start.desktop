@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=启动巡检
+Exec="@ROOT@/scripts/desktop.sh" start
+Icon=@ROOT@/host/mo/nav_icon.png
+Terminal=true
+Categories=Utility;

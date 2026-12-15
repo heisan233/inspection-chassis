@@ -1,0 +1,13 @@
+control_endpoint: tcp://127.0.0.1:8091
+vision_endpoint: tcp://127.0.0.1:8092
+control_timeout_ms: 150000
+vision_timeout_ms: 15000
+navigation_timeout_s: 300
+skip_failed_navigation: true
+save_raw_image: false
+min_free_mb: 512
+retention_days:
+  raw: 7
+  detected: 7
+  results: 30
+  logs: 14

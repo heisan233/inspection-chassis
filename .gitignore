@@ -19,3 +19,5 @@ temp_photos/
 
 #本机vscode设置
 .vscode/
+/data/
+.ruff_cache/

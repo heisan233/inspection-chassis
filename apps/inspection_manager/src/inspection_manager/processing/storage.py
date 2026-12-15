@@ -1,0 +1,80 @@
+import json
+import shutil
+from datetime import datetime
+
+
+def write_json(path, value):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    tmp.replace(path)
+
+
+class Storage:
+    def __init__(self, settings):
+        self.settings = settings
+        self.root = settings.data / "results"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.marker = self.root / "active.json"
+        if self.marker.exists():
+            previous = json.loads(self.marker.read_text())
+            folder = (self.root / previous["folder"]).resolve()
+            if not folder.is_relative_to(self.root.resolve()):
+                raise ValueError("上次任务记录路径无效")
+            if not (folder / "summary.json").exists():
+                write_json(
+                    folder / "summary.json", {"state": "INTERRUPTED", "task_id": folder.name}
+                )
+            self.marker.unlink()
+
+    def begin(self, task, point, cycles):
+        self.folder = self.root / datetime.now().strftime("%Y%m%d") / task
+        self.folder.mkdir(parents=True)
+        self.records = []
+        write_json(
+            self.folder / "task.json",
+            dict(
+                task_id=task,
+                point=point,
+                cycles=cycles,
+                robot=self.settings.robot,
+                site=self.settings.site,
+                started=datetime.now().isoformat(),
+            ),
+        )
+        write_json(self.marker, {"folder": str(self.folder.relative_to(self.root))})
+
+    def check_space(self):
+        if shutil.disk_usage(self.root).free < self.settings.app["min_free_mb"] * 1024**2:
+            raise RuntimeError("数据盘剩余空间不足")
+
+    def save(self, point, preset, request_id, reply, checked):
+        folder = self.folder / preset
+        folder.mkdir(exist_ok=True)
+        path = folder / f"{request_id}_result.json"
+        write_json(path, dict(response=reply, readings=checked))
+        self.records.append(
+            dict(
+                point=point,
+                preset=preset,
+                request_id=request_id,
+                file=str(path.relative_to(self.folder)),
+                count=len(reply.get("data", [])),
+                error=reply.get("error"),
+                readings=checked,
+            )
+        )
+
+    def finish(self, state, detail):
+        write_json(
+            self.folder / "summary.json",
+            dict(
+                task_id=self.folder.name,
+                state=state,
+                message=detail,
+                finished=datetime.now().isoformat(),
+                records=self.records,
+            ),
+        )
+        self.marker.unlink()

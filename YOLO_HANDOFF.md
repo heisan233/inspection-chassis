@@ -8,13 +8,13 @@
 
 | 位置 | 用途 |
 | --- | --- |
-| services/yolo/inspection_vision/src/inspection_vision | 推理入口、模型流水线、后处理和绘图 |
-| services/yolo/inspection_vision/config | 三个模型的路径、类别和阈值 |
-| services/yolo/inspection_vision/resource | 三份实车模型权重 |
-| services/yolo/inspection_vision/tests | 配置、模型流水线、后处理和工具测试 |
-| services/yolo/Dockerfile | YOLO 分支要新增的镜像构建入口 |
+| services/yolo/src/inspection_vision | 推理入口、模型流水线、后处理和绘图 |
+| services/yolo/config | 三个模型的路径、类别和阈值 |
+| services/yolo/resource | 三份实车模型权重 |
+| services/yolo/tests | 配置、模型流水线、后处理和工具测试 |
+| services/yolo/Dockerfile.jetson | Jetson 视觉镜像构建入口 |
 
-三个模型依次定位仪表框、屏幕和字符，权重分别为 `m1.pt`、`m2.pt`、`m3.pt`。模型相对路径以 `inspection_vision/config/app.yaml` 所在目录为基准。巡检宿主机程序的 `host/inspection_robot/inspection_vision` 指向同一份源代码，兼容现有导入路径。阶段内直接在 `services/yolo` 下编辑源代码。导航在 `services/navigation` 单独维护。
+三个模型依次定位仪表框、屏幕和字符，权重分别为 `m1.pt`、`m2.pt`、`m3.pt`。模型相对路径以 `services/yolo/config/app.yaml` 所在目录为基准。`host/inspection_robot/inspection_vision` 仅兼容旧版程序。新控制服务通过 ZMQ 8092 调用视觉服务，见[整机接口](docs/architecture.md)。
 
 ## 分支与合并
 
@@ -29,20 +29,17 @@ git switch -c feat/yolo origin/main
 
 ## 本阶段验收
 
-1. 在 YOLO 分支完善独立 Dockerfile 和运行说明。在已有 Python 环境中，可以先按下面的入口跑测试和单张图片。
-2. 用一批固定的仪表图片核对三阶段输出。保留验收用的样例和预期读值，记录镜像与模型版本。
-3. 实车目标是 Jetson AGX Orin，CPU 平台为 `linux/arm64`，现场是 JetPack 6.2.1。选择兼容的 GPU 推理环境，并在 Jetson 上确认 GPU 推理、读值和耗时。桌面机可先用 CPU 验证流程。
-
-在仓库根目录运行下列命令。把最后一行的图片路径替换为可用的样例。
+在巡检机器人 Jetson AGX Orin（JetPack 6.2.1、ARM64）上验收。以下命令使用整机 Compose，要求已按[部署说明](docs/deployment.md)构建镜像并启动视觉服务。将图片路径换成机器人上已有的仪表图片。
 
 ```bash
-cd services/yolo/inspection_vision
-python -m pip install -e .
-python -m unittest discover -s tests
-python -m inspection_vision.cli /path/to/meter.jpg --config config/app.yaml
+cd /mnt/nvme2t/inspection_chassis
+docker compose run --rm --no-deps -T -v "$PWD/services/yolo/tests:/app/tests:ro" vision \
+  python -m unittest discover -s /app/tests -v
+docker compose run --rm --no-deps -T -v /path/to/meter.jpg:/tmp/meter.jpg:ro vision \
+  python /app/scripts/zmq_client.py /tmp/meter.jpg
 ```
 
-命令行输出 JSON。`values` 是整理后的读值，`raw_values` 是原始识别结果，`meters` 包含检测结构。镜像、测试和命令行输出通过后，再与导航负责人讨论巡检接口。
+客户端直接向视觉服务发送图片，不触发相机或云台动作。核对响应中的 `code`、`data`、`result` 和 `elapsed_ms`，并检查 `${DATA_ROOT}/vision/` 中的标注图和识别记录。用固定样例比对预期读数，记录镜像、模型版本和 GPU 推理耗时。
 
-- [YOLO 使用说明](services/yolo/inspection_vision/README.md)
+- [YOLO 使用说明](services/yolo/README.md)
 - [实车来源与资产校验值](UPSTREAMS.md)

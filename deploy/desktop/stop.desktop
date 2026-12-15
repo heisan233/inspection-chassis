@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=停止巡检
+Exec="@ROOT@/scripts/desktop.sh" stop
+Icon=@ROOT@/host/mo/nav_icon.png
+Terminal=true
+Categories=Utility;

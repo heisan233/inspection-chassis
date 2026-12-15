@@ -69,7 +69,8 @@ def save_meter_reading_overlay(
     **kwargs: Any,
 ) -> np.ndarray:
     annotated = draw_meter_readings(image, result, **kwargs)
-    cv2.imwrite(str(output_path), annotated)
+    if not cv2.imwrite(str(output_path), annotated):
+        raise OSError(f"标注图片保存失败: {output_path}")
     return annotated
 
 
@@ -78,7 +79,8 @@ def save_results(
     image: np.ndarray,
     result: dict[str, Any],
     image_ext: str = ".jpg"
-) -> None:
+) -> dict[str, str]:
+    artifacts = {}
     now = datetime.now()
     date_dir = now.strftime("%Y%m%d")
     filename = now.strftime("%Y%m%d%H%M%S%f")
@@ -86,18 +88,25 @@ def save_results(
     if config.save_raw_image:
         raw_dir = config.raw_image_dir / date_dir
         raw_dir.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(raw_dir / f"{filename}_raw{image_ext}"), image)
+        raw_path = raw_dir / f"{filename}_raw{image_ext}"
+        if not cv2.imwrite(str(raw_path), image):
+            raise OSError(f"原图保存失败: {raw_path}")
+        artifacts["raw"] = str(raw_path.relative_to(config.raw_image_dir.parent))
 
     if config.save_detected_image:
         detected_dir = config.detected_image_dir / date_dir
         detected_dir.mkdir(parents=True, exist_ok=True)
-        save_meter_reading_overlay(image, result, detected_dir / f"{filename}_detected{image_ext}")
+        detected_path = detected_dir / f"{filename}_detected{image_ext}"
+        save_meter_reading_overlay(image, result, detected_path)
+        artifacts["detected"] = str(detected_path.relative_to(config.detected_image_dir.parent))
 
     if config.save_detected_data:
         data_dir = config.detected_data_dir / date_dir
         data_dir.mkdir(parents=True, exist_ok=True)
         data_path = data_dir / f"{filename}_data.json"
         data_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        artifacts["data"] = str(data_path.relative_to(config.detected_data_dir.parent))
+    return artifacts
 
 
 def _screen_label_items(screen: dict[str, Any], result: dict[str, Any]) -> list[tuple[str, str]]:

@@ -1,0 +1,9 @@
+name: inspection-chassis
+include:
+  - path:
+      - ./services/yolo/compose.yaml
+      - ./deploy/vision.override.yaml
+  - ./services/inspection_control/compose.yaml
+  - ./apps/inspection_manager/compose.yaml
+  - ./services/voice/compose.yaml
+  - ./deploy/navigation.compose.yaml

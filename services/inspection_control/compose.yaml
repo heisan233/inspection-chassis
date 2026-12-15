@@ -1,0 +1,37 @@
+services:
+  control:
+    image: inspection-control:local
+    container_name: inspection-control
+    build:
+      context: ../..
+      dockerfile: services/inspection_control/Dockerfile
+    pull_policy: never
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "3"
+    environment:
+      ROBOT_ID: ${ROBOT_ID:-robot_001}
+      SITE_ID: ${SITE_ID:-shenzhen}
+      TZ: Asia/Shanghai
+      CONFIG_ROOT: /config
+      DATA_ROOT: /data
+      PTZ_PORT: /dev/ptz
+      ENABLE_MOTION: "${ENABLE_MOTION:-false}"
+      CAMERA_PASSWORD: "${CAMERA_PASSWORD:-}"
+    devices:
+      - "${PTZ_DEVICE:-/dev/ttyTHS1}:/dev/ptz"
+    volumes:
+      - ../../config:/config:ro
+      - ${DATA_ROOT:-../../data}:/data
+    stop_grace_period: 155s
+    healthcheck:
+      test: ["CMD", "python", "-c", "from common.protocols import request; request('tcp://127.0.0.1:8091', {'action':'health'}, 10000)"]
+      interval: 60s
+      timeout: 12s
+      start_period: 90s
+      retries: 3

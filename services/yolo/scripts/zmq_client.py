@@ -12,7 +12,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Send one image to the vision service")
     parser.add_argument("image", type=Path)
     parser.add_argument("--address", default="tcp://127.0.0.1:8092")
-    parser.add_argument("--preset-point", default="pc-test")
+    parser.add_argument("--preset-point", default="jetson-test")
     parser.add_argument("--timeout-ms", type=int, default=60000)
     args = parser.parse_args()
 

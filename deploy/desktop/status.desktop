@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=巡检状态
+Exec="@ROOT@/scripts/desktop.sh" status
+Icon=@ROOT@/host/mo/nav_icon.png
+Terminal=true
+Categories=Utility;

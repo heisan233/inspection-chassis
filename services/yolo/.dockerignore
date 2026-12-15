@@ -11,5 +11,3 @@ config
 README.md
 compose*.yaml
 .vscode
-Dockerfile.pc
-requirements-pc.txt

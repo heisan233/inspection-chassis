@@ -42,7 +42,7 @@ class RequestProcessor:
         try:
             image = decode_base64_image(request.get("image"))
             result = self.pipeline.predict(image)
-            save_results(self.config, image, result)
+            artifacts = save_results(self.config, image, result)
         except ValueError as exc:
             return _error_response(str(exc))
         except Exception as exc:
@@ -50,7 +50,15 @@ class RequestProcessor:
             return _error_response(str(exc))
 
         elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+        metadata = {key: request[key] for key in ("task_id", "request_id") if key in request}
+        if metadata:
+            metadata["artifacts"] = artifacts
+            LOGGER.info(
+                "task=%r request=%r elapsed_ms=%s",
+                request.get("task_id"), request.get("request_id"), elapsed_ms,
+            )
         return {
+            **metadata,
             "code": 0,
             "message": "ok",
             "data": result_to_response_data(result),

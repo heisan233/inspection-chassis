@@ -1,11 +1,14 @@
+name: inspection-vision
+
 services:
   vision:
     build:
       context: .
       dockerfile: Dockerfile.jetson
       network: host
-    image: inspection-vision:jetson-jp621
-    container_name: inspection-vision
+    image: ${INSPECTION_VISION_IMAGE:-inspection-vision:jetson-jp621}
+    container_name: ${INSPECTION_VISION_CONTAINER:-inspection-vision}
+    pull_policy: never
     command:
       - python
       - -m
@@ -28,3 +31,8 @@ services:
     runtime: nvidia
     shm_size: 1gb
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "3"

@@ -1,0 +1,60 @@
+# 整机程序和接口
+
+## 容器化服务清单
+
+根目录的 [compose.yaml](../compose.yaml) 默认启动巡检主程序、巡检控制、YOLO 视觉和语音播报 **4 个服务**。导航容器按需启用。下表的实车部署进度依据截至 2026 年 12 月 15 日的部署记录。
+
+| 模块 | Compose 服务名 | 默认容器名 | 主要功能 | 实车部署进度 |
+| --- | --- | --- | --- | --- |
+| 巡检主程序 | `manager` | `inspection-manager` | 调度巡检、导航和升降，处理读数并发送企业微信通知 | 已配置，待部署 |
+| 巡检控制服务 | `control` | `inspection-control` | 通过 8091 接收请求，控制相机和云台，抓图并调用视觉服务 | 已配置，待部署 |
+| YOLO 视觉服务 | `vision` | `inspection-vision` | 通过 8092 接收图片，使用 GPU 识别仪表并返回读数 | 已独立部署，待接入整机 Compose |
+| 语音播报服务 | `voice` | `inspection-voice` | 订阅 ROS 2 的 `/voice_text`，合成并播放语音 | 已配置，待部署 |
+| 导航服务 | `navigation` | `inspection-navigation` | 定位、路径规划和自主导航 | 已预留容器入口，待导航负责人提供镜像 |
+
+默认情况下，主程序调用机器人上已有的 ROS 2 导航节点。切换到导航容器前，请按[部署说明](deployment.md)配置镜像并启用 `navigation`，避免两套导航同时运行。
+
+## 谁管理谁
+
+根目录 Compose 是整机唯一入口。宿主机保留 EtherCAT、内核、设备权限、底盘与升降控制器。旧 `host/mo` 和 `host/inspection_robot` 仅用于对照与回退，不加入新服务的 Python 路径。主程序不持有 Docker socket，不操作宿主机 systemd。没有数据库或 Web 管理端。
+
+| 调用方 | 目标 | 接口 |
+| --- | --- | --- |
+| 桌面、终端 | manager | 容器内 Unix socket `/run/inspection/control.sock`，权限 0600 |
+| manager | Nav2 | ROS 2 Action `/navigate_to_pose`，map 坐标系 |
+| manager | 升降驱动 | 发布 `/position_controller/commands`，订阅 `/joint_states` |
+| manager | control | ZeroMQ REQ/REP JSON，127.0.0.1:8091 |
+| control | 海康相机、云台 | HTTP ISAPI、映射至 /dev/ptz 的 Pelco-D 串口 |
+| control | vision | ZeroMQ REQ/REP JSON，127.0.0.1:8092 |
+| manager | voice | ROS 2 /voice_text → Edge TTS → mpv |
+| manager | 企业微信 | 可选 HTTPS Webhook，未配置则不发送 |
+
+整机采用 host 网络，视觉监听地址由 `deploy/vision.override.yaml` 覆盖为回环地址。单独运行 `services/yolo/compose.yaml` 时仍保留原有监听配置。没有启用 8093/8094。
+
+## 任务生命周期
+
+1. 管理进程加载路线与阈值，进入 IDLE。IDLE 只表示当前没有任务，不表示设备全部可用。不会在开机、健康检查或进程重启后自动回零或继续上次运动。
+2. 手动启动后分配 task_id，同一时间只接收一个任务。检查磁盘、相机预置点、视觉、自检所需的 Nav2 服务、升降控制器和新鲜关节反馈。通过后执行升降回零和云台自检。单点任务也执行自检；多圈只在任务开始自检一次。
+3. 每个导航点先降到 travel，导航成功后按预置点调整升降高度。无预置点表示只导航。全程模式可跳过导航失败点；单点失败、全圈失败、导航超时或升降异常都终止任务，不主动重启电机。
+4. 每次拍摄生成 request_id。控制服务设置相机、切预置点、等待稳定、聚焦、抓图，按现场配置旋转。图片只在 control → vision 之间传输。视觉超时可重发一次相同图片，不重放云台指令。若第一次请求已完成，重发可能产生第二份视觉文件。
+5. 主程序按仪表位置匹配阈值，写入单次结果，发布语音并按需推送微信。未读出、读数越界、通信错误是不同结果。通知失败不终止任务。仅企业微信及 Edge TTS 需要外部网络；启用前确认现场允许对外发送相应数据。
+6. 完成、取消或错误均写 summary.json。状态恢复 IDLE，最近一次结局见 status.last。异常中断的任务下次启动标记 INTERRUPTED，不重放。
+
+暂停在步骤边界生效，继续后从该位置往下执行。停止是任务取消请求，导航中会尝试取消目标，升降时按反馈处理；已经发出的相机指令、硬件自检及同步请求可能需要等待返回或超时。**软件停止按钮不能替代现场急停。**
+
+## 8091 与 8092
+
+`{"action":"health"}` 是 8091 的只读检查，调用 8092 的 `hardware_self_test` 查询就绪状态，同时读取相机预置点、检查串口打开状态。8091 的 `hardware_self_test` 是会引起云台动作的硬件自检，不能当作健康探针。
+
+8091 兼容旧请求 `{"action":"inspect","preset_point":"sz1-1","detect_mode":"VISION"}`。可附加 camera、task_id、request_id。VISION 和 VM 都转发至 8092，不再本地导入 YOLO。原 VLM、视觉伺服及相机网页不是新服务的一部分。8092 接收 Base64 image、预置点及标识，原来不带标识直接传图的客户端仍可使用。
+
+成功返回 code=0、data 列表、message。data 中每项含 position、value 和可选 bbox。空列表表示推理完成但没有读数。非零 code 表示失败；8091 另有 error 分类。控制端保留总耗时 elapsed_ms、视觉耗时 vision_ms 及 artifacts。视觉端返回完整检测树，控制端仅转发业务所需字段。算法、权重和模型路径不变。
+
+## 数据归属
+
+- `data/results/YYYYMMDD/<task_id>/`：task.json、summary.json、每个预置点下的 request_id_result.json。
+- `data/vision/{detected,data}/YYYYMMDD/`：YOLO 标注图及完整识别 JSON。单次结果的 response.artifacts 路径以 data/vision 为基准，无需按时间猜测对应关系。
+- `data/images/YYYYMMDD/<task_id>/`：可选原图，默认关闭。
+- `data/logs/{manager,control}/`：应用日志按日轮转；其他容器及控制台输出由 Docker 限制为 3 × 100 MB。
+
+结果和图片不上传 Git。默认不自动删除历史结果。保留天数见 config/defaults/app.yaml。空闲时运行 `docker compose exec -T manager python3 -m common.retention` 只列出到期文件；确认备份并确保无人启动任务后，加 `--apply` 才执行删除。

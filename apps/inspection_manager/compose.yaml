@@ -1,0 +1,38 @@
+services:
+  manager:
+    image: inspection-manager:local
+    container_name: inspection-manager
+    build:
+      context: ../..
+      dockerfile: apps/inspection_manager/Dockerfile
+    pull_policy: never
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: "3"
+    environment:
+      ROBOT_ID: ${ROBOT_ID:-robot_001}
+      SITE_ID: ${SITE_ID:-shenzhen}
+      TZ: Asia/Shanghai
+      CONFIG_ROOT: /config
+      DATA_ROOT: /data
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-30}"
+      ROS_LOCALHOST_ONLY: "0"
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      FASTRTPS_DEFAULT_PROFILES_FILE: /etc/ros/fastdds/fastdds_udp_only.xml
+      SKIP_DEFAULT_XML: "1"
+      WECHAT_WEBHOOK_URL: "${WECHAT_WEBHOOK_URL:-}"
+      ENABLE_MOTION: "${ENABLE_MOTION:-false}"
+    volumes:
+      - ../../config:/config:ro
+      - ${DATA_ROOT:-../../data}:/data
+      - ../../deploy/fastdds:/etc/ros/fastdds:ro
+    stop_grace_period: 165s
+    healthcheck:
+      test: ["CMD", "python3", "-m", "inspection_manager.cli", "status"]
+      timeout: 6s
+      interval: 30s
