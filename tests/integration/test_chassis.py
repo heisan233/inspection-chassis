@@ -87,6 +87,10 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(
             self.control.vision.call_args_list[0], self.control.vision.call_args_list[1]
         )
+        self.assertEqual(
+            set(self.control.vision.call_args.args[0]),
+            {"action", "image", "preset_point", "task_id", "request_id"},
+        )
         self.camera.capture.assert_called_once()
 
     def test_full_route_over_zmq(self):
@@ -114,14 +118,14 @@ class IntegrationTests(unittest.TestCase):
                 for kind in ("detected", "data"):
                     self.assertTrue((self.root / "vision" / reply["artifacts"][kind]).is_file())
 
-    def test_legacy_rotation_health_and_empty(self):
+    def test_health_and_inspect_with_rotation_and_empty_readings(self):
         with endpoint(self.vision) as vision:
             self.settings.app["vision_endpoint"] = vision
             self.assertEqual(self.control.process({"action": "health"})["code"], 0)
             self.camera.self_test.assert_not_called()
             self.camera.capture.assert_not_called()
             self.pipeline.predict.return_value = {"values": {}}
-            reply = self.control.process({"preset_point": "1-1", "detect_mode": "VISION"})
+            reply = self.control.process({"action": "inspect", "preset_point": "1-1"})
             self.assertEqual((reply["code"], reply["data"]), (0, []))
             self.assertEqual(self.pipeline.predict.call_args.args[0].shape, (40, 20, 3))
 
@@ -130,7 +134,7 @@ class IntegrationTests(unittest.TestCase):
             None,
             {},
             {"action": "unknown"},
-            {"preset_point": "x", "detect_mode": "VLM"},
+            {"preset_point": "x", "unknown_field": "unexpected"},
             {"preset_point": "x", "task_id": "../bad"},
         ):
             self.assertEqual(self.control.process(payload)["code"], 1)

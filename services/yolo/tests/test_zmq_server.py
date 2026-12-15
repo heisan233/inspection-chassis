@@ -36,12 +36,11 @@ class ZmqServerTests(unittest.TestCase):
             raise AssertionError("test image encoding failed")
         return base64.b64encode(encoded).decode("ascii")
 
-    def test_accepts_existing_request_fields_and_returns_compatible_shape(self):
+    def test_inspect_returns_readings_for_preset(self):
         response = self.processor.process(
             {
                 "action": "inspect",
                 "preset_point": "1-1",
-                "detect_mode": "VISION",
                 "image": self.encoded_image(),
             }
         )
@@ -51,6 +50,16 @@ class ZmqServerTests(unittest.TestCase):
         self.assertEqual(response["preset_point"], "1-1")
         self.assertEqual(response["data"][0]["position"], "1-1-1")
         self.assertEqual(response["data"][0]["value"], 28.5)
+
+    def test_image_only_request_runs_yolo(self):
+        response = self.processor.process({"image": self.encoded_image()})
+        self.assertEqual(response["code"], 0)
+        self.assertEqual(response["data"][0]["value"], 28.5)
+
+    def test_rejects_unknown_fields_before_image_decoding(self):
+        response = self.processor.process({"image": "invalid", "unknown_field": "unexpected"})
+        self.assertEqual(response["code"], 1)
+        self.assertIn("unknown_field", response["message"])
 
     def test_rejects_missing_image(self):
         response = self.processor.process({"preset_point": "1-1"})

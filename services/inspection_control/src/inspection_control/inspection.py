@@ -98,7 +98,7 @@ class Inspection:
                 )
             reply["code"] = 0
         except ValidationError:
-            reply.update(error="request", message="请求参数或识别模式无效")
+            reply.update(error="request", message="请求参数无效")
         except ServiceError as exc:
             reply.update(error=exc.kind, message=str(exc))
         except Exception:

@@ -46,7 +46,16 @@
 
 `{"action":"health"}` 是 8091 的只读检查，调用 8092 的 `hardware_self_test` 查询就绪状态，同时读取相机预置点、检查串口打开状态。8091 的 `hardware_self_test` 是会引起云台动作的硬件自检，不能当作健康探针。
 
-8091 兼容旧请求 `{"action":"inspect","preset_point":"sz1-1","detect_mode":"VISION"}`。可附加 camera、task_id、request_id。VISION 和 VM 都转发至 8092，不再本地导入 YOLO。原 VLM、视觉伺服及相机网页不是新服务的一部分。8092 接收 Base64 image、预置点及标识，原来不带标识直接传图的客户端仍可使用。
+所有仪表识别请求统一由 YOLO 视觉服务处理。根据图片来源选择入口。
+
+| 使用场景 | 入口 | 请求示例 |
+| --- | --- | --- |
+| 需要机器人拍照并读数 | 控制服务 8091 | `{"action":"inspect","preset_point":"sz1-1"}` |
+| 已有图片，直接读数 | YOLO 服务 8092 | `{"action":"inspect","image":"<图片的 Base64 编码>"}` |
+
+8091 可附加 `camera`、`task_id` 和 `request_id`。启用运动后，控制服务按预置点拍照，按现场配置旋转图片，再将图片、预置点和任务及请求编号发往 8092。主程序只需调用 8091 一次。
+
+直接调用 8092 时，`image` 必填，可附加 `preset_point`、`task_id` 和 `request_id`。传入预置点仅用于标记图片，不会触发相机或云台动作。两个接口都拒绝未定义的顶层字段。
 
 成功返回 code=0、data 列表、message。data 中每项含 position、value 和可选 bbox。空列表表示推理完成但没有读数。非零 code 表示失败；8091 另有 error 分类。控制端保留总耗时 elapsed_ms、视觉耗时 vision_ms 及 artifacts。视觉端返回完整检测树，控制端仅转发业务所需字段。算法、权重和模型路径不变。
 

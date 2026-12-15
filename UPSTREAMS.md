@@ -24,7 +24,7 @@
 
 - 桌面快捷方式执行 `host/mo/start_navigation_app_9_19.sh`。它会调用 `motion_homing923.py`，预设从 `shenzhen_exhibition.yaml` 读取五个点位，并启动语音节点。既有 RViz 快捷方式指向 `services/navigation/ws_nav/src/navigation/rviz/navigation.rviz`。
 - `nav-core.service` 执行 `services/navigation/ws_nav/src/scripts/nav.sh`，使用 `mid360s_robot`、`mid360s.yaml` 和 `Exhibition_1`。快照保留实车的现场修改，也包含正在使用的未跟踪脚本 `services/navigation/ws_nav/src/navigation/scripts/publish_initial_pose.py`。
-- `inspection-robot.service` 执行 `host/inspection_robot/launch.sh`。桌面巡检程序以 ZeroMQ 请求识别并指定 `VISION` 模式。YOLO 子模块的源代码已展开为普通目录，原始版本见上表。
+- `inspection-robot.service` 执行 `host/inspection_robot/launch.sh`。旧版桌面程序通过 ZeroMQ 请求旧版控制服务在进程内运行 YOLO。新版统一调用独立的 [YOLO 服务](docs/architecture.md#8091-与-8092)。YOLO 子模块的源代码已展开为普通目录，原始版本见上表。
 - `ros2-tc-motor.service` 从实车的 `host/ros2-ethercat` 工作区启动。底盘与导航在实车使用 Fast DDS、DDS 域 `30` 和 UDPv4 配置。
 
 ## 部署配置

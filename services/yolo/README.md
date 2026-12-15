@@ -97,16 +97,17 @@ tcp://0.0.0.0:8092
 tcp://127.0.0.1:8092
 ```
 
-图片以 Base64 放在原 JSON 协议的 `image` 字段中，并兼容原有的 `action`、`preset_point` 和 `detect_mode`：
+8092 直接对传入图片执行三阶段 YOLO 识别。将图片编码为 Base64 后放入 `image` 字段。需要机器人先拍照时，请调用[控制服务 8091](../../docs/architecture.md#8091-与-8092)。
 
 ```json
 {
   "action": "inspect",
   "preset_point": "1-1",
-  "detect_mode": "VISION",
   "image": "Base64编码后的图片"
 }
 ```
+
+只传 `image` 时默认执行 `inspect`。可附加 `preset_point` 标记图片，传入 `task_id` 或 `request_id` 可关联任务记录和输出文件。服务拒绝未定义的请求字段。就绪检查使用 `{"action":"hardware_self_test"}`，无需图片。
 
 响应示例：
 

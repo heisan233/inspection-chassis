@@ -21,7 +21,6 @@ class ControlClient:
                 request_id=request_id,
                 preset_point=preset.name,
                 camera=preset.camera.model_dump() if preset.camera else None,
-                detect_mode="VISION",
             ),
             self.timeout,
         )

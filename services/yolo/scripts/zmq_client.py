@@ -22,7 +22,6 @@ def main() -> int:
     request = {
         "action": "inspect",
         "preset_point": args.preset_point,
-        "detect_mode": "VISION",
         "image": base64.b64encode(args.image.read_bytes()).decode("ascii"),
     }
 

@@ -12,6 +12,7 @@ from .utils import save_results
 
 
 LOGGER = logging.getLogger("inspection_vision.zmq_server")
+REQUEST_FIELDS = frozenset({"action", "image", "preset_point", "task_id", "request_id"})
 
 
 class RequestProcessor:
@@ -23,6 +24,10 @@ class RequestProcessor:
         if not isinstance(request, dict):
             return _error_response("request must be a JSON object")
 
+        for field in request:
+            if field not in REQUEST_FIELDS:
+                return _error_response(f"unsupported request field: {field}")
+
         action = request.get("action", "inspect")
         if action == "hardware_self_test":
             return {
@@ -33,10 +38,6 @@ class RequestProcessor:
             }
         if action != "inspect":
             return _error_response(f"unsupported action: {action}")
-
-        detect_mode = request.get("detect_mode", "")
-        if detect_mode not in {"", "VISION", "VM"}:
-            return _error_response(f"unsupported detect_mode: {detect_mode}")
 
         started = time.perf_counter()
         try:

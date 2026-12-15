@@ -24,7 +24,6 @@ class InspectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal["health", "hardware_self_test", "inspect"] = "inspect"
     preset_point: str = Field(default="", max_length=80)
-    detect_mode: Literal["", "VISION", "VM"] = "VISION"
     visual_servo: Literal[False] = False
     camera: CameraOptions | None = None
     task_id: str = Field(default="manual", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
