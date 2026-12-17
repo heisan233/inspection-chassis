@@ -5,7 +5,7 @@ import sys
 from launch import LaunchDescription
 from launch.conditions import IfCondition, UnlessCondition
 from launch.actions import DeclareLaunchArgument, EmitEvent, ExecuteProcess, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler, SetEnvironmentVariable
-from launch.event_handlers import OnProcessExit, OnShutdown
+from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -45,7 +45,8 @@ def _make_nav2_launch(navigation_share, condition=None):
 
 
 def _launch_nav2_after_tf(event, context, navigation_share):
-    del context
+    if context.is_shutdown:
+        return []
     if event.returncode == 0:
         return [_make_nav2_launch(navigation_share)]
     return [
@@ -90,6 +91,7 @@ def generate_launch_description():
     initial_pose_node = Node(
         package='navigation',
         executable='publish_initial_pose.py',
+        condition=IfCondition(LaunchConfiguration('publish_initial_pose')),
         name='initial_pose_publisher',
         output='full',
     )
@@ -137,7 +139,7 @@ def generate_launch_description():
                 [EmitEvent(event=Shutdown(
                     reason=f'wait_for_lidar.py exited with code {event.returncode}; shutting down.'
                 ))]
-                if event.returncode != 0
+                if event.returncode != 0 and not context.is_shutdown
                 else []
             ),
         ),
@@ -161,7 +163,7 @@ def generate_launch_description():
                 [EmitEvent(event=Shutdown(
                     reason=f'wait_for_icp_init.py exited with code {event.returncode}; shutting down.'
                 ))]
-                if event.returncode != 0
+                if event.returncode != 0 and not context.is_shutdown
                 else []
             ),
         ),
@@ -200,18 +202,6 @@ def generate_launch_description():
         }],
     )
 
-    collect_logs_on_shutdown = RegisterEventHandler(
-        OnShutdown(
-            on_shutdown=[
-                ExecuteProcess(
-                    cmd=['ros2', 'run', 'navigation', 'collect_ros_logs.py', '--log-dir', LaunchConfiguration('ros_log_dir')],
-                    output='full',
-                    shell=False,
-                )
-            ]
-        )
-    )
-
     return LaunchDescription([
         DeclareLaunchArgument('ros_log_dir', default_value=default_ros_log_dir),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
@@ -221,6 +211,7 @@ def generate_launch_description():
         DeclareLaunchArgument('start_livox', default_value='true'),
         DeclareLaunchArgument('start_pointcloud_to_laserscan', default_value='false'),
         DeclareLaunchArgument('livox_launch_file', default_value='msg_MID360s_launch.py'),
+        DeclareLaunchArgument('publish_initial_pose', default_value='true'),
         DeclareLaunchArgument('open3d_map', default_value=''),
         DeclareLaunchArgument('navigation_rviz', default_value='false'),
         DeclareLaunchArgument('fastlio_rviz', default_value='false'),
@@ -289,5 +280,4 @@ def generate_launch_description():
         nav2_launch,
         rviz_node,
         target_delta_monitor_node,
-        collect_logs_on_shutdown,
     ])

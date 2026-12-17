@@ -1,0 +1,14 @@
+ARG NAVIGATION_DEPENDENCIES=inspection-navigation-arm64:dev
+FROM ${NAVIGATION_DEPENDENCIES}
+
+COPY --from=navigation_install / /artifacts/install/
+COPY --from=navigation_launch /navigation_stack.launch.py /localization_nav.launch.py /artifacts/install/navigation/share/navigation/launch/
+COPY --from=navigation_runtime_scripts --chmod=0755 /wait_for_lidar.py /artifacts/install/navigation/lib/navigation/wait_for_lidar.py
+COPY offline_test.py /opt/inspection-navigation/offline_test.py
+COPY --chmod=0755 runtime-entrypoint.sh /usr/local/bin/inspection-navigation-entrypoint
+
+# FAST-LIO resolves these output paths relative to its compiled-in source path.
+RUN install -d -m 1777 /ros2_ws/src/FAST_LIO/Log /ros2_ws/src/FAST_LIO/PCD
+
+ENTRYPOINT ["/usr/local/bin/inspection-navigation-entrypoint"]
+CMD ["ros2", "launch", "navigation", "navigation_stack.launch.py", "publish_initial_pose:=false", "open3d_map:=/maps/site.pcd", "nav2_map:=/maps/site.yaml"]

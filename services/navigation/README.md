@@ -67,6 +67,32 @@ docker run --rm --init --pull never --platform linux/arm64 --network none \
 
 结果在 `RUN_DIR`。用 `mapping-summary.json` 核对建图和 `occupied_radius_px`，用 `localization-summary.json` 核对 Open3D 配准、Nav2 节点和 `planning_only_success`。规划未返回有效路径时，脚本写入失败摘要并以非零状态退出。
 
+## 打包 Jetson ARM64 运行镜像
+
+完成 ARM64 编译后，在仓库根目录执行以下命令。构建复用本地依赖镜像和五个套件的安装产物，并将当前导航启动文件和雷达等待脚本打包到套件目录。容器入口会加载 Humble 和导航工作区的环境。
+
+```bash
+NAV="$(pwd)/services/navigation"
+IMAGE=inspection-navigation-arm64:jetson
+
+docker buildx build --platform linux/arm64 --load --network none --provenance=false \
+  --build-context "navigation_install=$NAV/ws_nav/build/arm64/install" \
+  --build-context "navigation_launch=$NAV/ws_nav/src/navigation/launch" \
+  --build-context "navigation_runtime_scripts=$NAV/ws_nav/src/navigation/scripts" \
+  --file "$NAV/docker/arm64/Dockerfile.runtime" \
+  --tag "$IMAGE" "$NAV/docker/arm64"
+```
+
+默认命令启动 `navigation_stack.launch.py`。将同一场地的 `site.pcd`、`site.yaml` 和 YAML 引用的地图图像挂载至 `/maps`，保留 YAML 内的相对路径。启动参数 `publish_initial_pose:=false` 关闭旧展厅固定初始位姿的发布。实际接入底盘时，雷达网卡地址和 ROS DDS 环境使用该底盘的配置。
+
+```bash
+docker image save "$IMAGE" | gzip -1 > inspection-navigation-arm64.tar.gz
+# 在 Jetson 上导入归档
+docker image load -i inspection-navigation-arm64.tar.gz
+```
+
+在 ROG 上可使用镜像内的 `/opt/inspection-navigation/offline_test.py` 进行回归测试。沿用上一节的录包、结果目录、用户和 ROS 环境设置，挂载 `/recording` 和 `/results`，脚本路径改为镜像内的路径。安装产物和测试脚本已封装在镜像内。
+
 ## 重建依赖镜像
 
 已经有 `ros2-humble-test-arm64:dev` 时可直接下载 SDK 源码并构建依赖镜像。缺少基础镜像时，先用仓库中的 [Humble Dockerfile](Dockerfile) 构建。在仓库根目录执行下列命令。
