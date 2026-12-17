@@ -1,0 +1,89 @@
+# 在 ROG 上编译 ARM64 导航工作区
+
+在 x86_64 ROG 上，通过 QEMU 运行 Ubuntu 22.04 和 ROS 2 Humble 的 ARM64 容器。编译镜像包含 Livox-SDK2 v1.3.1、Jammy 的 Open3D 0.14.1 开发包、PCL 和 Nav2。
+
+## 用现有镜像编译
+
+本机已有 `inspection-navigation-arm64:dev` 时，从仓库根目录运行以下命令。镜像和 QEMU 工具均使用本地缓存。
+
+```bash
+if [ ! -r /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
+  docker run --privileged --rm --network none --pull never --platform linux/amd64 \
+    docker.m.daocloud.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 \
+    --install arm64
+fi
+
+docker run --rm --network none --pull never --platform linux/arm64 \
+  inspection-navigation-arm64:dev dpkg --print-architecture
+
+bash services/navigation/docker/arm64/build-workspace.sh
+```
+
+架构检查应输出 `arm64`。编译脚本以只读方式挂载源代码，并关闭容器网络。它编译 `livox_ros_driver2`、`fast_lio`、`open3d_loc`、`navigation` 和 `pcd2pgm`，随后检查 ELF 架构、动态库和 `ros2 launch … --show-args`。此轮关闭单元测试构建，启动检查只读取参数，无需连接雷达或底盘。
+
+| 位置 | 内容 |
+| --- | --- |
+| `ws_nav/build/arm64/build/` | CMake 中间产物，用于增量构建 |
+| `ws_nav/build/arm64/install/` | 五个套件的安装产物 |
+| `ws_nav/build/arm64/log/run-*/` | 每次构建的终端输出、Colcon 日志和导航启动参数 |
+
+以上路径相对于 `services/navigation`，由 Git 忽略。继续在容器中使用安装产物时，将 `ws_nav/build/arm64` 挂载到 `/artifacts`，并加载 `/artifacts/install/setup.bash`，与编译时路径保持一致。
+
+[ARM64 CMake 设置](docker/arm64/resolve-libraries.cmake) 通过 `CMAKE_PROJECT_INCLUDE` 仅应用于此编译脚本。CMake 偶尔在模拟环境中漏掉已安装的库时，设置会检查对应的完整路径。`open3d_loc` 显式包含 FGR 头文件，以便使用 Jammy 的 Open3D 0.14.1。
+
+## 用录包验证建图、定位和规划
+
+编译完成后，从仓库根目录运行下面的命令。把 `BAG_DIR` 换成含有 `metadata.yaml` 的 ROS 2 录包目录。示例使用关闭网络的 ARM64 容器，将录包和安装产物只读挂载，输出写入新建的宿主机目录。
+
+```bash
+NAV="$(pwd)/services/navigation"
+BAG_DIR=/absolute/path/to/bag
+RESULTS_DIR="$(pwd)/../inspection-chassis-data/navigation"
+
+mkdir -p "$RESULTS_DIR" &&
+RUN_DIR=$(mktemp -d "$RESULTS_DIR/regression-XXXXXX") &&
+mkdir -p "$RUN_DIR/fastlio-runtime/Log" &&
+printf '回归输出目录 %s\n' "$RUN_DIR" &&
+docker run --rm --init --pull never --platform linux/arm64 --network none \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e ROS_DOMAIN_ID=79 -e ROS_LOCALHOST_ONLY=1 -e RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
+  -e PYTHONDONTWRITEBYTECODE=1 -e OMP_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=1 \
+  --mount "type=bind,source=$NAV/ws_nav/build/arm64/install,target=/artifacts/install,readonly" \
+  --mount "type=bind,source=$NAV/docker/arm64,target=/nav-tools,readonly" \
+  --mount "type=bind,source=$BAG_DIR,target=/recording,readonly" \
+  --mount "type=bind,source=$RUN_DIR,target=/results" \
+  --mount "type=bind,source=$RUN_DIR/fastlio-runtime,target=/ros2_ws/src/FAST_LIO" \
+  inspection-navigation-arm64:dev bash -ec '
+    source /opt/ros/humble/setup.bash
+    source /artifacts/install/setup.bash
+    python3 /nav-tools/offline_test.py mapping --bag /recording --output-dir /results \
+      --rate 0.35 --occupied-radius 0
+    python3 /nav-tools/offline_test.py localization --bag /recording --output-dir /results \
+      --rate 0.30
+  '
+```
+
+`--occupied-radius` 的默认值是 `1`。示例传入 `0`，让 2D 投影保留原始占用格，由 Nav2 按自身配置计算代价地图。定位使用该轮的 `maps/stationary.pcd`，规划默认读取配套的 `maps/stationary.yaml`。如果要选择另一份已挂载的 2D 地图，在 `localization` 命令加入 `--nav2-map` 和对应的 YAML 路径。
+
+结果在 `RUN_DIR`。用 `mapping-summary.json` 核对建图和 `occupied_radius_px`，用 `localization-summary.json` 核对 Open3D 配准、Nav2 节点和 `planning_only_success`。规划未返回有效路径时，脚本写入失败摘要并以非零状态退出。
+
+## 重建依赖镜像
+
+已经有 `ros2-humble-test-arm64:dev` 时可直接下载 SDK 源码并构建依赖镜像。缺少基础镜像时，先用仓库中的 [Humble Dockerfile](Dockerfile) 构建。在仓库根目录执行下列命令。
+
+```bash
+docker buildx build --platform linux/arm64 --load \
+  -t ros2-humble-test-arm64:dev - < services/navigation/Dockerfile
+```
+
+下载 SDK，使用其所在目录作为镜像构建上下文。[依赖 Dockerfile](docker/arm64/Dockerfile) 校验源码归档的 SHA-256，编译并安装 ARM64 共享库。
+
+```bash
+sdk_dir=$(mktemp -d)
+curl --fail --location --retry 1 --retry-all-errors --connect-timeout 10 --max-time 60 \
+  -o "$sdk_dir/Livox-SDK2-1.3.1.tar.gz" \
+  https://codeload.github.com/Livox-SDK/Livox-SDK2/tar.gz/refs/tags/v1.3.1 &&
+docker buildx build --platform linux/arm64 --load \
+  --file services/navigation/docker/arm64/Dockerfile \
+  --tag inspection-navigation-arm64:dev "$sdk_dir"
+```

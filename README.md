@@ -18,6 +18,7 @@
 ## 模块文档
 
 - [导航工作区](services/navigation/ws_nav/src/navigation/README.md)
+- [ARM64 导航构建](services/navigation/README.md)
 - [YOLO 读数流水线](services/yolo/inspection_vision/README.md)
 - [巡检操作入口](host/mo/README.md)
 - [相机与识别服务](host/inspection_robot/README.md)
