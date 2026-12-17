@@ -1,0 +1,30 @@
+services:
+  point-collector:
+    profiles: [tools]
+    image: inspection-point-collector:local
+    container_name: inspection-point-collector
+    build: .
+    pull_policy: never
+    network_mode: host
+    init: true
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "3"
+    entrypoint: ["/ros_entrypoint.sh", "python3", "/mode/guard.py", "debug"]
+    command: ["python3", "point.py"]
+    environment:
+      TZ: Asia/Shanghai
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-30}"
+      ROS_LOCALHOST_ONLY: "0"
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      FASTRTPS_DEFAULT_PROFILES_FILE: /etc/ros/fastdds/fastdds_udp_only.xml
+      SKIP_DEFAULT_XML: "1"
+    stdin_open: true
+    tty: true
+    volumes:
+      - "../../deploy/mode:/mode:ro"
+      - "../../deploy/fastdds:/etc/ros/fastdds:ro"
+      - "${DATA_ROOT:-../../data}/tools/points:/points"

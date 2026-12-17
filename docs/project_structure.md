@@ -18,6 +18,7 @@
 | [公共组件](#公共组件) | `common/` |
 | [整机配置](#整机配置) | `config/` |
 | [部署配置](#部署配置) | `deploy/` |
+| [现场调试工具](#现场调试工具) | `tools/` |
 | [操作脚本](#操作脚本) | `scripts/` |
 | [整机集成测试](#整机集成测试) | `tests/` |
 | [文档](#文档) | `docs/` |
@@ -31,7 +32,7 @@
 
 ## 仓库根目录
 
-根目录的 [compose.yaml](../compose.yaml) 统一引入主程序、控制、视觉、语音和可选导航。每台机器按 [.env.example](../.env.example) 建立私有 `.env`。
+根目录的 [compose.yaml](../compose.yaml) 统一引入主程序、控制、视觉、语音、可选导航及按需调试工具。每台机器按 [.env.example](../.env.example) 建立私有 `.env`。
 
 ```text
 inspection-chassis/
@@ -44,6 +45,7 @@ inspection-chassis/
 ├── scripts/             # 操作脚本
 ├── services/            # 控制、视觉、语音和导航
 ├── tests/               # 测试用例
+├── tools/               # 按需启动的现场调试工具
 ├── .dockerignore        # Docker 构建上下文过滤规则
 ├── .env.example         # 机器人环境变量模板
 ├── .gitignore           # Git 忽略规则
@@ -215,6 +217,8 @@ deploy/
 │   ├── 99-ethercat.rules.example         # EtherCAT 设备权限规则示例
 │   ├── 99-gpio.rules.example             # GPIO 权限规则示例
 │   └── ethercat.conf.example             # EtherCAT 主站配置示例
+├── mode/                                 # 模式互斥目录
+│   └── guard.py                          # 入口校验及进程共享锁
 ├── systemd/                              # 实车原有系统服务参考
 │   ├── ethercat.service.d/               # EtherCAT 服务覆盖配置
 │   │   └── override.conf.example         # systemd 覆盖项示例
@@ -236,7 +240,34 @@ scripts/
 ├── desktop.sh          # 桌面快捷方式的调用入口
 ├── inspection          # 巡检启动、暂停、继续、停止和状态命令
 ├── install.sh          # 安装桌面快捷方式
+├── mode.sh             # 切换巡检与调试模式，查看状态
 └── test.sh             # 运行整机集成测试和视觉单元测试
+```
+
+## 现场调试工具
+
+三个工具分别构建镜像，操作见[现场调试与模式切换](tools.md)。
+
+```text
+tools/
+├── camera/                      # 独立相机调试
+│   ├── Dockerfile               # 相机镜像
+│   ├── camera.py                # 视频预览、拍照和下载
+│   ├── compose.yaml             # 预览与调焦配置
+│   ├── focus.py                 # 查询变焦和焦距
+│   ├── requirements.txt         # 视觉与网页依赖
+│   ├── set_focus.py             # 设置焦距并回读
+│   └── settings.py              # 读取机器人相机配置及密码
+├── point_collector/             # 终端采点
+│   ├── Dockerfile               # ROS 2 TF 镜像
+│   ├── compose.yaml             # 交互终端和采集目录
+│   ├── point.py                 # 空格采集地图位姿
+│   └── requirements.txt         # 采点依赖
+└── robot_dashboard/             # 机器人状态和手动控制
+    ├── Dockerfile               # ROS 2 控制网页镜像
+    ├── compose.yaml             # 串口映射和状态检查
+    ├── requirements.txt         # 网页与串口依赖
+    └── robot_control.py         # 状态页面、BMS 轮询及控制接口
 ```
 
 ## 整机集成测试
@@ -258,7 +289,8 @@ tests/
 docs/
 ├── architecture.md         # 服务调用、端口、任务流程和数据归属
 ├── deployment.md           # 机器人配置、部署、验收与回退
-└── project_structure.md    # 本文，完整目录与文件说明
+├── project_structure.md    # 本文，完整目录与文件说明
+└── tools.md                # 现场工具与模式切换
 ```
 
 ## 导航工作区
@@ -1048,6 +1080,9 @@ data/
 │   ├── data/YYYYMMDD/<时间戳>_data.json         # 三阶段检测结果
 │   └── raw/YYYYMMDD/                            # 视觉输入图，默认关闭
 ├── images/YYYYMMDD/<task_id>/<request_id>_raw.jpg  # 相机原图，默认关闭
+├── tools/
+│   ├── points/2.yaml                            # 导航点位草稿
+│   └── photos/                                  # 调试抓拍
 └── logs/
     ├── manager/app.log                          # 主程序日志
     └── control/app.log                          # 控制服务日志

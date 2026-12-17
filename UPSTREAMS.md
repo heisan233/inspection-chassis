@@ -33,6 +33,10 @@
 
 将 `host/inspection_robot/config/app.yaml.example` 复制成同目录的 `app.yaml`，填入实际相机凭证。需要微信通知时，启动前以 `WECHAT_WEBHOOK_URL` 环境变量提供网址。Jetson 以 ARM64 重新编译导航工作区。
 
+## 现场调试工具来源
+
+2026 年 12 月 17 日从实车 `/home/hkc/mo/` 只读取得 `robot_control.py`、`point.py`、`camera.py`、`focus.py` 和 `set_focus.py`。分别迁入 [tools](tools/)。状态页面使用原 Python 服务内嵌页面，采点改为直接订阅 TF，调焦改为显式传值。相机账号及地址读取机器人硬件配置，密码由私有环境提供。未迁移历史照片、点位草稿或设备登录凭据。
+
 ## 实车资产校验值
 
 以下为拉取时核对的 SHA-256。

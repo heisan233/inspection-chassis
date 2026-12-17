@@ -33,6 +33,11 @@ class TaskManager:
                     pause_requested=self.paused,
                     stop_requested=self.cancel.is_set(),
                 )
+            if action == "prepare-debug":
+                if self.job or self.state != State.IDLE:
+                    raise ValueError("巡检任务尚未结束，拒绝切换")
+                self.enabled = False
+                return {"accepted": action}
             if action == "start":
                 if not self.enabled or self.closing:
                     raise ValueError("未授权运动或服务正在退出")

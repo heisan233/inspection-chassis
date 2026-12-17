@@ -45,7 +45,7 @@ def main():
     start = actions.add_parser("start")
     start.add_argument("--point")
     start.add_argument("--cycles", type=int, default=1)
-    for name in ("stop", "status", "pause", "resume"):
+    for name in ("stop", "status", "pause", "resume", "prepare-debug"):
         actions.add_parser(name)
     try:
         reply = send(vars(parser.parse_args()))

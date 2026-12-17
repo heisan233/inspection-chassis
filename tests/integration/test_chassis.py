@@ -168,6 +168,22 @@ class IntegrationTests(unittest.TestCase):
             json.loads((self.storage.folder / "summary.json").read_text())["state"], "INTERRUPTED"
         )
 
+    def test_debug_requires_idle_and_blocks_new_jobs(self):
+        manager = TaskManager(Mock(), self.points, threading.Event(), enabled=True)
+        manager.command("start")
+        for action in ("start", "pause", "stop"):
+            if action != "start":
+                manager.command(action)
+            with self.assertRaises(ValueError):
+                manager.command("prepare-debug")
+        self.assertTrue(manager.command("status")["enabled"])
+
+        idle = TaskManager(Mock(), self.points, threading.Event(), enabled=True)
+        self.assertEqual(idle.command("prepare-debug"), {"accepted": "prepare-debug"})
+        with self.assertRaises(ValueError):
+            idle.command("start")
+        self.assertIsNone(idle.command("status")["active"])
+
     def test_cli_exclusive_and_cancel(self):
         self.assertEqual(len(self.points), 5)
         runner = Scheduler(self.settings, self.motion, Mock(), self.storage, Mock())

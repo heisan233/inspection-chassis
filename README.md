@@ -2,7 +2,7 @@
 
 目标平台为 Jetson AGX Orin / JetPack 6.2.1 / ROS 2 Humble。整机入口为根目录 `compose.yaml`。开机只启动服务，巡检由桌面或命令行手动发起。默认 `ENABLE_MOTION=false`，主程序和相机控制服务均拒绝动作请求。此版本尚未替换实车程序。
 
-[完整目录与文件说明](docs/project_structure.md) · [容器化服务清单](docs/architecture.md#容器化服务清单) · [程序与接口](docs/architecture.md) · [部署与回退](docs/deployment.md)
+[完整目录与文件说明](docs/project_structure.md) · [容器化服务清单](docs/architecture.md#容器化服务清单) · [现场调试与模式切换](docs/tools.md) · [程序与接口](docs/architecture.md) · [部署与回退](docs/deployment.md)
 
 ## 目录概览
 
@@ -14,6 +14,10 @@ inspection-chassis/
 │   ├── yolo/                     # 三阶段仪表读数（8092）
 │   ├── voice/                    # ROS 2 语音播报
 │   └── navigation/               # 导航工作区，由导航负责人维护
+├── tools/                        # 独立调试工具，默认不启动
+│   ├── robot_dashboard/          # 状态及手动控制（8001）
+│   ├── point_collector/          # 终端采集导航位姿
+│   └── camera/                   # 实时画面（8000）及焦距工具
 ├── host/                         # 宿主机驱动及旧版程序
 ├── common/                       # 通信协议、配置读取和数据清理
 ├── config/
@@ -28,6 +32,8 @@ inspection-chassis/
 ├── .env.example                  # 每台机器人独立配置的环境变量模板
 └── README.md                     # 项目概览
 ```
+
+在机器人项目根目录使用 `./scripts/mode.sh status` 查看模式和服务状态。确认巡检结束且设备停稳后，用 `./scripts/mode.sh debug` 切换到调试模式并打开状态服务，用 `./scripts/mode.sh inspection` 恢复巡检待命。详见[调试工具说明](docs/tools.md)。
 
 ## 开发与交接
 

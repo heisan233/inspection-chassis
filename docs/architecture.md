@@ -14,9 +14,21 @@
 
 默认情况下，主程序调用机器人上已有的 ROS 2 导航节点。切换到导航容器前，请按[部署说明](deployment.md)配置镜像并启用 `navigation`，避免两套导航同时运行。
 
+## 按需调试容器
+
+三个工具属于 `tools` 配置。使用[模式切换脚本](tools.md)进入调试后，manager 和 control 停止运行，vision、voice 与已有导航服务保持原状。
+
+| Compose 服务 | 容器名称（常规启动） | 接口和职责 |
+| --- | --- | --- |
+| `robot-dashboard` | `inspection-dashboard` | 8001 状态网页、手动控制、串口电池轮询 |
+| `point-collector` | `inspection-point-collector` | 终端读取 ROS 2 TF，独立保存位姿 |
+| `camera-tools` | `inspection-camera-tools` | 8000 预览和抓拍，命令行调焦 |
+
+主程序在任务锁内处理 `prepare-debug`。只有空闲且无任务才能禁止新的启动请求。服务启动时由 `deploy/mode/guard.py` 核对模式，进程持有共享锁。切换标记前，脚本必须拿到同一目录的独占锁。工具容器不自动重启。
+
 ## 谁管理谁
 
-根目录 Compose 是整机唯一入口。宿主机保留 EtherCAT、内核、设备权限、底盘与升降控制器。旧 `host/mo` 和 `host/inspection_robot` 仅用于对照与回退，不加入新服务的 Python 路径。主程序不持有 Docker socket，不操作宿主机 systemd。没有数据库或 Web 管理端。
+根目录 Compose 是整机唯一入口。宿主机保留 EtherCAT、内核、设备权限、底盘与升降控制器。旧 `host/mo` 和 `host/inspection_robot` 仅用于对照与回退，不加入新服务的 Python 路径。主程序不持有 Docker socket，不操作宿主机 systemd。整机巡检不依赖数据库或 Web 管理端。
 
 | 调用方 | 目标 | 接口 |
 | --- | --- | --- |

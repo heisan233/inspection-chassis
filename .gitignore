@@ -21,3 +21,5 @@ temp_photos/
 .vscode/
 /data/
 .ruff_cache/
+
+/deploy/mode/debug

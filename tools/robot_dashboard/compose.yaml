@@ -1,0 +1,36 @@
+services:
+  robot-dashboard:
+    profiles: [tools]
+    image: inspection-dashboard:local
+    container_name: inspection-dashboard
+    build: .
+    pull_policy: never
+    network_mode: host
+    init: true
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "3"
+    entrypoint: ["/ros_entrypoint.sh", "python3", "/mode/guard.py", "debug"]
+    command: ["python3", "robot_control.py"]
+    environment:
+      TZ: Asia/Shanghai
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-30}"
+      ROS_LOCALHOST_ONLY: "0"
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      FASTRTPS_DEFAULT_PROFILES_FILE: /etc/ros/fastdds/fastdds_udp_only.xml
+      SKIP_DEFAULT_XML: "1"
+      TOOLS_BIND: "${TOOLS_BIND:-127.0.0.1}"
+      ENABLE_MOTION: "${ENABLE_MOTION:-false}"
+    devices:
+      - "${PTZ_DEVICE:-/dev/ttyTHS1}:/dev/ptz"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os,urllib.request; urllib.request.urlopen('http://'+os.environ['TOOLS_BIND']+':8001/robot/status',timeout=3)"]
+      interval: 5s
+      retries: 6
+    volumes:
+      - "../../deploy/mode:/mode:ro"
+      - "../../deploy/fastdds:/etc/ros/fastdds:ro"
+      - "../../config/robots/${ROBOT_ID:-robot_001}/hardware.yaml:/hardware.yaml:ro"

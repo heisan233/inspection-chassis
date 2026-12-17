@@ -1,0 +1,27 @@
+services:
+  camera-tools:
+    profiles: [tools]
+    image: inspection-camera-tools:local
+    container_name: inspection-camera-tools
+    build: .
+    pull_policy: never
+    network_mode: host
+    init: true
+    stop_grace_period: 20s
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "3"
+    entrypoint: ["python3", "/mode/guard.py", "debug"]
+    command: ["python3", "camera.py"]
+    environment:
+      TZ: Asia/Shanghai
+      TOOLS_BIND: "${TOOLS_BIND:-127.0.0.1}"
+      CAMERA_PASSWORD: "${CAMERA_PASSWORD:-}"
+      OPENCV_LOG_LEVEL: "SILENT"
+    volumes:
+      - "../../deploy/mode:/mode:ro"
+      - "../../config/robots/${ROBOT_ID:-robot_001}/hardware.yaml:/hardware.yaml:ro"
+      - "${DATA_ROOT:-../../data}/tools/photos:/app/temp_photos"
