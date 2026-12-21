@@ -20,6 +20,7 @@ services:
       TZ: Asia/Shanghai
       TOOLS_BIND: "${TOOLS_BIND:-127.0.0.1}"
       CAMERA_PASSWORD: "${CAMERA_PASSWORD:-}"
+      PHOTO_HOST_DIR: "${DATA_ROOT:-data}/tools/photos"
       OPENCV_LOG_LEVEL: "SILENT"
     volumes:
       - "../../deploy/mode:/mode:ro"

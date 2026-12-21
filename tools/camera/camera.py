@@ -27,6 +27,7 @@ CAMERA_PORT = "554"
 CAMERA_USER = quote(camera["user"], safe="")
 CAMERA_PASS = quote(password, safe="")
 RTSP_TRANSPORT = os.getenv("RTSP_TRANSPORT", "tcp")  # tcp 或 udp
+PHOTO_HOST_DIR = os.getenv("PHOTO_HOST_DIR", "data/tools/photos")
 
 class Camera:
     def __init__(self):
@@ -260,11 +261,13 @@ async def take_photo(request: Request):
     filename, success = camera_instance.take_photo(temp_dir)
 
     if success and filename:
+        name = os.path.basename(filename)
         return {
             "success": True,
             "message": "Photo taken successfully",
-            "filename": os.path.basename(filename),
-            "download_url": f"/download_photo?filename={os.path.basename(filename)}"
+            "filename": name,
+            "saved_path": os.path.join(PHOTO_HOST_DIR, name),
+            "download_url": f"/download_photo?filename={name}"
         }
     else:
         return {"success": False, "message": "Failed to take photo"}
@@ -346,6 +349,7 @@ async def index():
                 padding: 10px;
                 border-radius: 5px;
                 font-weight: bold;
+                overflow-wrap: anywhere;
             }
             .success {
                 background-color: #d4edda;
@@ -365,12 +369,14 @@ async def index():
                 <img src="/video_feed" width="100%" />
             </div>
             <button class="photo-button" onclick="takePhoto()">拍摄照片</button>
-            <div id="status" class="status"></div>
+            <div id="status" class="status" role="status"></div>
         </div>
 
         <script>
             function takePhoto() {
-                document.getElementById('status').innerHTML = '正在拍摄...';
+                const status = document.getElementById('status');
+                status.className = 'status';
+                status.textContent = '正在拍摄...';
                 fetch('/take_photo', {
                     method: 'POST',
                     headers: {
@@ -380,30 +386,23 @@ async def index():
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        const downloadUrl = data.download_url;
-                        document.getElementById('status').innerHTML =
-                            '<div class="success">' +
-                            '<p>照片拍摄成功！</p>' +
-                            '<p>文件名: ' + data.filename + '</p>' +
-                            '<p><a href="' + downloadUrl + '" target="_blank" class="download-link">点击下载照片</a></p>' +
-                            '<p>或右键点击链接选择"另存为"保存到您的电脑</p>' +
-                            '</div>';
-                        setTimeout(() => {
-                            const link = document.createElement('a');
-                            link.href = downloadUrl;
-                            link.download = data.filename;
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                        }, 1000);
+                        status.className = 'status success';
+                        status.textContent = '照片已保存到机器人';
+                        const path = document.createElement('p');
+                        path.textContent = data.saved_path;
+                        const link = document.createElement('a');
+                        link.href = data.download_url;
+                        link.download = data.filename;
+                        link.textContent = '另存一份到本机';
+                        status.append(path, link);
                     } else {
-                        document.getElementById('status').innerHTML =
-                            '<div class="error">拍照失败: ' + data.message + '</div>';
+                        status.className = 'status error';
+                        status.textContent = '拍照失败：' + data.message;
                     }
                 })
                 .catch(error => {
-                    document.getElementById('status').innerHTML =
-                        '<div class="error">请求失败: ' + error.message + '</div>';
+                    status.className = 'status error';
+                    status.textContent = '请求失败：' + error.message;
                 });
             }
         </script>

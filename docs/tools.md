@@ -46,7 +46,9 @@ docker compose run --rm point-collector
 | 设置焦距 | `docker compose run --rm camera-tools python3 set_focus.py <目标焦距>` |
 | 停止预览 | `docker compose stop camera-tools` |
 
-抓拍保存至 `${DATA_ROOT}/tools/photos/`。调焦可独立运行，请将 `<目标焦距>` 替换为设备支持的数值。退出后焦距不会自动还原。
+点击 **拍摄照片** 后，原图保存在机器人 `${DATA_ROOT}/tools/photos/`，网页显示完整文件路径。按项目模板配置时，目录是 `/mnt/nvme2t/inspection_chassis/data/tools/photos/`。只有点击 **另存一份到本机** 才会下载副本，副本位置由浏览器设置决定。
+
+调焦可独立运行，请将 `<目标焦距>` 替换为设备支持的数值。退出后焦距不会自动还原。
 
 设置云台预置点请单独登录[海康相机管理页](http://192.168.192.19/doc/index.html#/portal/login)，无需启动预览或状态网页。
 
