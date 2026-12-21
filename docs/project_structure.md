@@ -1,6 +1,6 @@
 # 巡检机器人项目目录
 
-[返回项目首页](../README.md) · [程序与接口](architecture.md) · [部署与回退](deployment.md)
+[返回项目首页](../README.md) · [程序与接口](architecture.md) · [部署与回退](deployment.md) · [现场调试工具](tools.md)
 
 这里按模块展开仓库中的目录和文件。每棵树首行是相对仓库根目录的路径。机器人部署根目录为 `/mnt/nvme2t/inspection_chassis`。
 
@@ -246,7 +246,7 @@ scripts/
 
 ## 现场调试工具
 
-三个工具分别构建镜像，操作见[现场调试与模式切换](tools.md)。
+[进入调试](tools.md#进入调试)后可独立使用[状态网页](tools.md#状态网页)、[点位采集](tools.md#采集点位)和[相机调试](tools.md#相机调试)。结束后请[恢复巡检](tools.md#恢复巡检)。
 
 ```text
 tools/

@@ -2,29 +2,31 @@
 
 ## 容器化服务清单
 
-根目录的 [compose.yaml](../compose.yaml) 默认启动巡检主程序、巡检控制、YOLO 视觉和语音播报 **4 个服务**。导航容器按需启用。下表的实车部署进度依据截至 2026 年 12 月 15 日的部署记录。
+根目录的 [compose.yaml](../compose.yaml) 默认启动巡检主程序、巡检控制、YOLO 视觉和语音播报 **4 个服务**。导航容器按需启用。2026 年 12 月 21 日核对实车，4 个常驻容器均已由 `inspection-chassis` 项目启动。下表记录部署情况，当前状态以机器人上的 `./scripts/mode.sh status` 为准。
 
 | 模块 | Compose 服务名 | 默认容器名 | 主要功能 | 实车部署进度 |
 | --- | --- | --- | --- | --- |
-| 巡检主程序 | `manager` | `inspection-manager` | 调度巡检、导航和升降，处理读数并发送企业微信通知 | 已配置，待部署 |
-| 巡检控制服务 | `control` | `inspection-control` | 通过 8091 接收请求，控制相机和云台，抓图并调用视觉服务 | 已配置，待部署 |
-| YOLO 视觉服务 | `vision` | `inspection-vision` | 通过 8092 接收图片，使用 GPU 识别仪表并返回读数 | 已独立部署，待接入整机 Compose |
-| 语音播报服务 | `voice` | `inspection-voice` | 订阅 ROS 2 的 `/voice_text`，合成并播放语音 | 已配置，待部署 |
-| 导航服务 | `navigation` | `inspection-navigation` | 定位、路径规划和自主导航 | 已预留容器入口，待导航负责人提供镜像 |
+| 巡检主程序 | `manager` | `inspection-manager` | 调度巡检、导航和升降，处理读数并发送企业微信通知 | 已接入整机 Compose |
+| 巡检控制服务 | `control` | `inspection-control` | 通过 8091 接收请求，控制相机和云台，抓图并调用视觉服务 | 已接入整机 Compose |
+| YOLO 视觉服务 | `vision` | `inspection-vision` | 通过 8092 接收图片，使用 GPU 识别仪表并返回读数 | 已接入整机 Compose |
+| 语音播报服务 | `voice` | `inspection-voice` | 订阅 ROS 2 的 `/voice_text`，合成并播放语音 | 已接入整机 Compose |
+| 导航服务 | `navigation` | `inspection-navigation` | 定位、路径规划和自主导航 | 已预留入口，未启用导航容器 |
 
 默认情况下，主程序调用机器人上已有的 ROS 2 导航节点。切换到导航容器前，请按[部署说明](deployment.md)配置镜像并启用 `navigation`，避免两套导航同时运行。
 
 ## 按需调试容器
 
-三个工具属于 `tools` 配置。使用[模式切换脚本](tools.md)进入调试后，manager 和 control 停止运行，vision、voice 与已有导航服务保持原状。
+三个工具属于 `tools` 配置。通过[现场调试工具指南](tools.md#进入调试)中的命令进入调试后，manager 和 control 停止运行，vision、voice 与已有导航服务保持原状。
 
 | Compose 服务 | 容器名称（常规启动） | 接口和职责 |
 | --- | --- | --- |
-| `robot-dashboard` | `inspection-dashboard` | 8001 状态网页、手动控制、串口电池轮询 |
-| `point-collector` | `inspection-point-collector` | 终端读取 ROS 2 TF，独立保存位姿 |
-| `camera-tools` | `inspection-camera-tools` | 8000 预览和抓拍，命令行调焦 |
+| [`robot-dashboard`](tools.md#状态网页) | `inspection-dashboard` | 8001 状态网页、手动控制、串口电池轮询 |
+| [`point-collector`](tools.md#采集点位) | `inspection-point-collector` | 终端读取 ROS 2 TF，独立保存位姿 |
+| [`camera-tools`](tools.md#相机调试) | `inspection-camera-tools` | 8000 预览和抓拍，命令行调焦 |
 
 主程序在任务锁内处理 `prepare-debug`。只有空闲且无任务才能禁止新的启动请求。服务启动时由 `deploy/mode/guard.py` 核对模式，进程持有共享锁。切换标记前，脚本必须拿到同一目录的独占锁。工具容器不自动重启。
+
+调试标记 `deploy/mode/debug` 在重启后保留。模式锁只协调同一部署目录内的容器，无法限制外部 ROS 2 节点、旧版程序或海康管理页面。页面只读时仍会轮询电池并占用串口。
 
 ## 谁管理谁
 

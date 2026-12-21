@@ -1,8 +1,18 @@
 # 深圳巡检底盘
 
-目标平台为 Jetson AGX Orin / JetPack 6.2.1 / ROS 2 Humble。整机入口为根目录 `compose.yaml`。开机只启动服务，巡检由桌面或命令行手动发起。默认 `ENABLE_MOTION=false`，主程序和相机控制服务均拒绝动作请求。此版本尚未替换实车程序。
+项目面向 Jetson AGX Orin、JetPack 6.2.1 和 ROS 2 Humble。根目录 [compose.yaml](compose.yaml) 统一管理整机服务。开机后由桌面或终端手动发起巡检，默认 `ENABLE_MOTION=false`。
 
-[完整目录与文件说明](docs/project_structure.md) · [容器化服务清单](docs/architecture.md#容器化服务清单) · [现场调试与模式切换](docs/tools.md) · [程序与接口](docs/architecture.md) · [部署与回退](docs/deployment.md)
+[完整目录](docs/project_structure.md) · [容器化服务清单](docs/architecture.md#容器化服务清单) · [程序与接口](docs/architecture.md) · [部署与回退](docs/deployment.md)
+
+## [Tools 现场调试工具](docs/tools.md)
+
+[首次构建](docs/deployment.md#调试工具部署与验收) → [进入调试](docs/tools.md#进入调试) → 按需使用下列工具 → [恢复巡检](docs/tools.md#恢复巡检)
+
+| 工具 | 用途 |
+| --- | --- |
+| [机器人状态网页](docs/tools.md#状态网页) | 查看电池与升降状态，手动控制底盘和升降（8001） |
+| [导航点位采集](docs/tools.md#采集点位) | 在终端按空格采集位置和朝向 |
+| [相机调试](docs/tools.md#相机调试) | 实时预览与拍照（8000）、查询和设置焦距 |
 
 ## 目录概览
 
@@ -32,8 +42,6 @@ inspection-chassis/
 ├── .env.example                  # 每台机器人独立配置的环境变量模板
 └── README.md                     # 项目概览
 ```
-
-在机器人项目根目录使用 `./scripts/mode.sh status` 查看模式和服务状态。确认巡检结束且设备停稳后，用 `./scripts/mode.sh debug` 切换到调试模式并打开状态服务，用 `./scripts/mode.sh inspection` 恢复巡检待命。详见[调试工具说明](docs/tools.md)。
 
 ## 开发与交接
 

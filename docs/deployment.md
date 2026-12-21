@@ -23,9 +23,31 @@
 
 ## 调试工具部署与验收
 
-按[现场调试说明](tools.md)单独构建三个工具镜像。首次上线不要自动启用调试配置。升级需要同时更新 manager 和 control 镜像、编排文件及 `deploy/mode/`。先确认旧版系统服务已停用，避免争用串口。
+整机部署完成后，在机器人上构建三个独立工具镜像。构建不会启动工具。日常使用直接查看[现场调试工具](tools.md)。
 
-验收时保持运动禁用，核对调试模式下 manager 和 control 已停止、状态页只读、采点草稿及抓拍目录独立、工具退出后能恢复巡检待命。随后在受控实车验收阶段核对运行中和暂停中的任务均拒绝切换。回退前先退出临时工具，停止调试网页，确认释放串口。
+```bash
+cd /mnt/nvme2t/inspection_chassis
+docker compose --profile tools config -q
+docker compose --profile tools build robot-dashboard point-collector camera-tools
+./scripts/mode.sh status
+```
+
+- **模式切换**需要 `flock`、支持 `up --wait` 的 Compose 插件和可写的 `deploy/mode/`。升级时同步更新 manager、control、编排文件和模式脚本。不要把 `tools` 加入常驻的 `COMPOSE_PROFILES`。
+- **设备配置**取自 `config/robots/<ROBOT_ID>/hardware.yaml`。状态网页和控制服务共用 `PTZ_DEVICE`，默认将 `/dev/ttyTHS1` 映射到 `/dev/ptz`。相机工具从私有 `.env` 读取 `CAMERA_PASSWORD`，预览使用 RTSP 554 端口和 `/stream` 路径，调焦使用 ISAPI。
+- **网页访问**默认绑定 `TOOLS_BIND=127.0.0.1`。8000 和 8001 均无独立账号认证，请保持本机访问。如确需在受控维护网络开放，修改绑定地址后重新创建对应工具容器。状态接口为 `/robot/status` 和 `/battery/status`。
+- **验收**先保持 `ENABLE_MOTION=false`，核对进入调试后 manager 和 control 停止、状态页只读、采点及抓拍独立保存，再[恢复巡检](tools.md#恢复巡检)。现场启用运动后，状态网页也会开放手动控制。确认运行中及暂停中的任务均拒绝切换。
+- **数据保留**由现场人员管理。历史采点文件不会自动导入，调试照片和采点草稿不参与巡检数据的自动清理。
+
+## 模式切换排查
+
+先执行 `./scripts/mode.sh status`，同时查看允许的模式和实际容器状态。切换中断时，先确认任务已结束且设备停稳。软件停止命令不能替代现场急停。
+
+| 现象 | 处理 |
+| --- | --- |
+| 无法进入调试 | 核对 manager 是否运行。任务仍在执行或暂停时，等待结束或主动取消，确认 `IDLE` 且 `active` 为空。 |
+| 提示仍有工具持锁 | 退出所有采点和调焦终端，再执行 `./scripts/mode.sh inspection`。不要手动删除 `deploy/mode/debug`。 |
+| 状态页启动失败 | 检查 8001 端口、串口映射和旧版服务占用，查看 `docker compose --profile tools logs --tail 100 robot-dashboard`。 |
+| 恢复时健康检查失败 | 查看 `docker compose logs --tail 100 control manager vision`，核对串口、相机网络与视觉服务。排除故障后重试并检查实际状态。 |
 
 ## 操作
 
