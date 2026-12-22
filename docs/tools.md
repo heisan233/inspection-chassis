@@ -13,12 +13,14 @@ cd /mnt/nvme2t/inspection_chassis
 
 确认任务为 `IDLE`、`active` 为 `null`，机器人已停稳且没有其他导航目标。执行中或暂停中的任务会阻止切换。如需取消任务，先执行 `./scripts/inspection stop`，等待任务结束后再检查状态。
 
-按需选择一条命令。两种方式都会停止主程序和巡检控制服务，视觉、语音和导航保持原状。
+从巡检模式进入调试时，脚本会停止主程序和巡检控制服务，视觉、语音和导航保持原状。按需选择一条命令。
 
 | 用途 | 命令 |
 | --- | --- |
-| 打开[状态网页](#状态网页)，可同时使用其他工具 | `./scripts/mode.sh debug` |
-| 只需[采集点位](#采集点位)或[调试相机](#相机调试) | `./scripts/mode.sh debug --tools-only` |
+| 自动启动[状态网页（8001）](#状态网页)和[相机预览（8000）](#相机调试) | `./scripts/mode.sh debug` |
+| 只切换模式，不自动启动网页。可按需[采集点位](#采集点位)或[调试相机](#相机调试) | `./scripts/mode.sh debug --tools-only` |
+
+默认命令会先检查两个网页服务的镜像，缺少任一镜像时会在停止巡检服务前退出。切换成功后，在机器人浏览器打开终端显示的地址。采点工具仍需手动启动。
 
 ## 状态网页
 
@@ -38,10 +40,12 @@ docker compose run --rm point-collector
 
 ## 相机调试
 
+执行 `./scripts/mode.sh debug` 后可直接打开实时预览。相机连接可能需要几秒钟。
+
 | 操作 | 命令或入口 |
 | --- | --- |
-| 启动预览 | `docker compose up -d --no-build camera-tools` |
 | 查看画面、拍照 | [实时预览（8000）](http://127.0.0.1:8000/) |
+| 单独启动预览（使用 `--tools-only` 或手动停止预览后） | `docker compose up -d --no-build camera-tools` |
 | 查询变倍与焦距 | `docker compose run --rm camera-tools python3 focus.py` |
 | 设置焦距 | `docker compose run --rm camera-tools python3 set_focus.py <目标焦距>` |
 | 停止预览 | `docker compose stop camera-tools` |

@@ -10,6 +10,24 @@
 4. 导航默认由已有外部 ROS 2 节点提供。只有同事交付已构建且自带入口的镜像后，才设置 NAV_IMAGE 和 COMPOSE_PROFILES=navigation；如需挂载地图、雷达设备等，与导航负责人在 deploy/navigation.compose.yaml 核对。不要并行启动两套导航。
 5. 在目标 Jetson 检查 Docker 自启、Compose 插件、NVIDIA 运行时、ROS 2 Humble、Fast DDS、串口与 /dev/snd。在目标 Jetson 上构建 ARM64 镜像。检查音频输出和网络；若暂不使用语音，可只启动 vision、control、manager。
 
+## USB 扬声器
+
+根目录 `.env` 中的 `AUDIO_DEVICE=` 留空时由播放器自动选择输出设备。接入 USB 扬声器后，在机器人上用临时容器列出当前可用的设备。此命令不播放声音。
+
+```bash
+cd /mnt/nvme2t/inspection_chassis
+docker compose run --rm --no-deps --entrypoint mpv voice --audio-device=help
+```
+
+找到扬声器对应的 `alsa/plughw:` 条目，将引号内的完整设备名填入 `.env`。例如 `AUDIO_DEVICE=alsa/plughw:CARD=USB,DEV=0`，其中 `USB` 和 `0` 以实际输出为准。使用支持该配置的镜像后，修改设备或重新插拔声卡时，在无播报任务时仅重建语音容器，无需重建镜像。
+
+```bash
+docker compose up -d --no-build --no-deps --force-recreate voice
+docker compose logs --tail 20 voice
+```
+
+启动日志显示配置的设备名。清空 `AUDIO_DEVICE` 后再次执行上述命令即可恢复自动选择。
+
 ## 分阶段切换（仅在批准的实车维护窗口执行）
 
 - 新版统一使用 YOLO。切换前，请从所有调用 8091 或 8092 的客户端请求中删除 `detect_mode` 字段，保留空值也会导致请求被拒绝。新版主程序、控制服务与视觉服务应配套切换。旧版桌面巡检程序仅与旧版控制服务配套回退。请求示例见[整机接口](architecture.md#8091-与-8092)。
@@ -51,17 +69,7 @@ docker compose --profile tools build robot-dashboard point-collector camera-tool
 
 ## 操作
 
-在项目根目录运行：
-
-```bash
-./scripts/inspection status
-./scripts/inspection start --point point2
-./scripts/inspection pause
-./scripts/inspection resume
-./scripts/inspection stop
-```
-
-以上为独立命令示例。默认 start 只跑一圈，不沿用旧脚本的无限循环；可指定 --cycles 2。start 返回 accepted 和编号只表示已接收，最终结果查看 status、summary.json 和 `docker compose logs -f manager control vision`。
+部署完成后，在项目根目录执行 `./scripts/mode.sh status` 确认模式、容器和任务状态。巡检服务启动后保持待命。请按[巡检任务操作指南](inspection.md)完成启动前检查，再选择单点、单圈或多圈任务。运行中可[暂停、继续或停止](inspection.md#暂停继续和停止)，结束后[核对任务结果](inspection.md#确认任务结果)。
 
 ## 回退
 

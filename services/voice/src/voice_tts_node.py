@@ -8,9 +8,11 @@
 4. 后台线程依次调用 Edge TTS 播放
 """
 
+import os
 import queue
 import subprocess
 import threading
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -26,10 +28,32 @@ VOICE = "zh-CN-XiaoxiaoNeural"
 SPEECH_QUEUE_SIZE = 5
 
 
+def play_speech(text: str, device: str) -> None:
+    args = ["--voice", VOICE, "--text", text]
+    if not device:
+        subprocess.run(["edge-playback", *args], check=True, timeout=60)
+        return
+
+    # edge-playback 不转发 mpv 设备参数，指定设备时单独合成并播放。
+    deadline = time.monotonic() + 60
+    audio = subprocess.run(
+        ["edge-tts", *args], stdout=subprocess.PIPE, check=True, timeout=60
+    ).stdout
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise subprocess.TimeoutExpired("edge-tts", 60)
+    subprocess.run(
+        ["mpv", "--no-video", "--msg-level=all=error", f"--audio-device={device}", "-"],
+        input=audio, check=True, timeout=remaining,
+    )
+
+
 class VoiceTTSNode(Node):
     def __init__(self):
 
         super().__init__("voice_tts_node")
+        self.audio_device = os.getenv("AUDIO_DEVICE", "").strip()
+        self.get_logger().info(f"语音输出设备：{self.audio_device or '自动选择'}")
 
         # ================================
         # ROS2订阅
@@ -131,28 +155,17 @@ class VoiceTTSNode(Node):
             self.get_logger().info(f"🔊 开始语音播报：{speech_text}")
 
             try:
-                result = subprocess.run(
-                    [
-                        "edge-playback",
-                        "--voice",
-                        VOICE,
-                        "--text",
-                        speech_text,
-                    ],
-                    check=False,
-                    timeout=60,
+                play_speech(speech_text, self.audio_device)
+                self.get_logger().info("✅ 语音播报完成")
+            except subprocess.CalledProcessError as exc:
+                self.get_logger().error(
+                    f"{exc.cmd[0]} 执行失败，返回码 {exc.returncode}，"
+                    f"输出设备：{self.audio_device or '自动选择'}"
                 )
-
-                if result.returncode == 0:
-                    self.get_logger().info("✅ 语音播报完成")
-
-                else:
-                    self.get_logger().error(f"edge-playback执行失败，返回码：{result.returncode}")
-
             except subprocess.TimeoutExpired:
                 self.get_logger().error("语音播放超时")
-            except FileNotFoundError:
-                self.get_logger().error("未找到 edge-playback，请确认 edge-tts 已正确安装")
+            except FileNotFoundError as exc:
+                self.get_logger().error(f"未找到语音命令：{exc.filename}")
 
             except Exception as exc:
                 self.get_logger().error(f"TTS播放异常：{exc}")

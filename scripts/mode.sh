@@ -30,6 +30,7 @@ case "${1:-}" in
         compose config -q
         if [[ $# == 1 ]]; then
             docker image inspect inspection-dashboard:local >/dev/null || fail '请先构建 robot-dashboard'
+            docker image inspect inspection-camera-tools:local >/dev/null || fail '请先构建 camera-tools'
         fi
         if [[ ! -e $mode/debug ]]; then
             # 在任务管理器的同一把锁下检查空闲并禁止新任务。
@@ -39,7 +40,9 @@ case "${1:-}" in
             switch_to debug
         fi
         if [[ $# == 1 ]]; then
-            compose up -d --no-build --no-deps --wait --wait-timeout 50 robot-dashboard
+            compose up -d --no-build --no-deps --wait --wait-timeout 50 robot-dashboard camera-tools
+            echo '机器人状态（默认地址） http://127.0.0.1:8001/robot/dashboard'
+            echo '相机预览（默认地址） http://127.0.0.1:8000/'
         fi
         echo '调试模式。退出调试后请执行 ./scripts/mode.sh inspection'
         ;;

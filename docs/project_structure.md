@@ -283,12 +283,13 @@ tests/
 
 ## 文档
 
-[服务接口与任务流程](architecture.md) · [机器人部署与回退](deployment.md)
+[巡检任务操作指南](inspection.md) · [现场调试工具](tools.md) · [服务接口与任务流程](architecture.md) · [机器人部署与回退](deployment.md)
 
 ```text
 docs/
 ├── architecture.md         # 服务调用、端口、任务流程和数据归属
 ├── deployment.md           # 机器人配置、部署、验收与回退
+├── inspection.md           # 巡检前检查、单圈与多圈、暂停与停止、结果核对
 ├── project_structure.md    # 本文，完整目录与文件说明
 └── tools.md                # 现场工具与模式切换
 ```

@@ -13,6 +13,7 @@ services:
         max-size: 100m
         max-file: "3"
     environment:
+      AUDIO_DEVICE: "${AUDIO_DEVICE:-}"
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-30}"
       ROS_LOCALHOST_ONLY: "0"
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp

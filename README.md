@@ -2,11 +2,21 @@
 
 项目面向 Jetson AGX Orin、JetPack 6.2.1 和 ROS 2 Humble。根目录 [compose.yaml](compose.yaml) 统一管理整机服务。开机后由桌面或终端手动发起巡检，默认 `ENABLE_MOTION=false`。
 
-[完整目录](docs/project_structure.md) · [容器化服务清单](docs/architecture.md#容器化服务清单) · [程序与接口](docs/architecture.md) · [部署与回退](docs/deployment.md)
+## 项目文档
+
+| 文档 | 适用场景 |
+| --- | --- |
+| [巡检任务操作指南](docs/inspection.md) | [启动单圈、循环或单点巡检](docs/inspection.md#启动任务)、[暂停、继续和停止](docs/inspection.md#暂停继续和停止)、[确认任务结果](docs/inspection.md#确认任务结果) |
+| [现场调试工具](docs/tools.md) | 切换模式、查看状态、采集点位、预览相机与拍照 |
+| [部署与回退](docs/deployment.md) | 配置 `.env`、构建镜像、部署服务与排查故障 |
+| [架构与接口](docs/architecture.md) | 查看[容器化服务清单](docs/architecture.md#容器化服务清单)、端口、任务流程与数据存放位置 |
+| [完整目录与文件说明](docs/project_structure.md) | 查找源码、脚本、配置和部署文件 |
+
+**日常巡检**先在机器人项目根目录执行 `./scripts/mode.sh status`。[切回巡检模式](docs/tools.md#恢复巡检)后机器人保持待命，按[巡检任务操作指南](docs/inspection.md)检查现场并手动发起任务。
 
 ## [Tools 现场调试工具](docs/tools.md)
 
-[首次构建](docs/deployment.md#调试工具部署与验收) → [进入调试](docs/tools.md#进入调试) → 按需使用下列工具 → [恢复巡检](docs/tools.md#恢复巡检)
+[首次构建](docs/deployment.md#调试工具部署与验收)后，确认巡检已结束、机器人已停稳，在项目根目录执行 `./scripts/mode.sh debug` [进入调试](docs/tools.md#进入调试)。状态网页（8001）和相机预览（8000）会自动启动，采点工具按需手动运行。调试结束后执行 `./scripts/mode.sh inspection` [恢复巡检待命](docs/tools.md#恢复巡检)。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -37,7 +47,7 @@ inspection-chassis/
 ├── deploy/                       # 服务编排补充配置、桌面入口和宿主机配置示例
 ├── scripts/                      # 任务操作、状态检查和测试入口
 ├── tests/integration/            # 相机控制和巡检流程集成测试
-├── docs/                         # 完整目录、接口和部署说明
+├── docs/                         # 巡检操作、调试、部署、接口和目录说明
 ├── compose.yaml                  # 整机服务编排入口
 ├── .env.example                  # 每台机器人独立配置的环境变量模板
 └── README.md                     # 项目概览
