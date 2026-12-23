@@ -1,0 +1,89 @@
+# 使用的amd容器測試啓動方式：
+docker run --rm -it --name ros2-humble-smoke ros2-humble-test:dev bash
+
+        #即使是使用docker進行相關項目部署，也會由於會有架構不同導致同一個程序無法在另外一臺設備直接使用，比如開發板和個人電腦，於是有了qemu這樣一個東西
+
+        #查詢本機架構
+        uname -m
+
+        #查詢核心相關規則  enabled代表啓動  binfmt_misc/status代表管理其他架構規則是否可以開始使用      /qemu-aarch64才確認 ARM64 規則存在
+        cat /proc/sys/fs/binfmt_misc/status
+        cat /proc/sys/fs/binfmt_misc/qemu-aarch64
+
+        #如果出現提示找不到 qemu-aarch64，終端執行這條命令重新註冊     ps:相關qemu的東西在tonistiigi/binfmt中
+        docker run --privileged --rm --network none --pull never --platform linux/amd64 \
+          docker.m.daocloud.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 \
+          --install arm64
+        
+        #然後可以從已建好的 ARM64 映像建立並啟動容器，此處已經構建了相關鏡像，因此直接啓動
+        #然後注意，每次關機後，先檢查 qemu-aarch64；規則消失時重新註冊，一般會消失
+        # 使用的arm容器測試啓動方式()：
+        docker run --rm -it --platform linux/arm64 \
+          --name ros2-humble-smoke-arm64 ros2-humble-test-arm64:dev bash
+
+# 使用nav鏡像創建容器，並將項目文件或可修改或只讀的方式掛載進入容器中  ps：此時可以掛載
+# 錄製包，但是作爲演示暫時沒有掛載，於是後續就會退出容器然後再進行掛載運行相關代碼
+NAV=/home/heisan/vscode_project/inspection-chassis/services/navigation
+
+docker run --rm -it --pull never --platform linux/arm64 \
+  --network none \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  --mount "type=bind,source=$NAV/ws_nav/src,target=/ros2_ws/src,readonly" \
+  --mount "type=bind,source=$NAV/docker/arm64,target=/nav-build,readonly" \
+  --mount "type=bind,source=$NAV/ws_nav/build/arm64,target=/artifacts" \
+  inspection-navigation-arm64:dev bash
+
+# 檢查ros版本 爲humble
+source /opt/ros/humble/setup.bash
+echo "$ROS_DISTRO"
+
+# 然後進行編譯  注意這裏創建了臨時目錄
+log_dir=$(mktemp -d /artifacts/log/manual-XXXXXX)
+export MAKEFLAGS=-j2 CMAKE_BUILD_PARALLEL_LEVEL=2
+export ROS_LOG_DIR="$log_dir/ros"
+
+colcon --log-base "$log_dir/colcon" build \
+  --executor sequential --continue-on-error \
+  --base-paths /ros2_ws/src \
+  --build-base /artifacts/build \
+  --install-base /artifacts/install \
+  --packages-select livox_ros_driver2 fast_lio open3d_loc navigation pcd2pgm \
+  --event-handlers console_direct+ \
+  --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PROJECT_INCLUDE=/nav-build/resolve-libraries.cmake
+
+# 編譯通過後 exit退出
+
+# 重新創建docker容器，準備運行建圖等程序
+
+NAV=/home/heisan/vscode_project/inspection-chassis/services/navigation
+DATA=/home/heisan/vscode_project/inspection-chassis-data/navigation
+BASELINE="$DATA/stationary-20261211T073025Z.oaZTi7"
+
+# 注意這裏創建了臨時目錄
+RUN=$(mktemp -d "$DATA/replay-XXXXXX") &&
+mkdir -p "$RUN/bag" "$RUN/fastlio-runtime/Log" &&
+cp -- "$BASELINE/offline_test.py" "$RUN/offline_test.py" &&
+printf '回放輸出目錄：%s\n' "$RUN" &&
+docker run --rm --init -it --pull never --platform linux/arm64 \
+  --network none \
+  --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e ROS_DOMAIN_ID=79 -e ROS_LOCALHOST_ONLY=1 \
+  -e RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
+  -e PYTHONDONTWRITEBYTECODE=1 -e OMP_NUM_THREADS=2 -e OPENBLAS_NUM_THREADS=1 \
+  --mount "type=bind,source=$NAV/ws_nav/build/arm64/install,target=/artifacts/install,readonly" \
+  --mount "type=bind,source=$RUN,target=/field" \
+  --mount "type=bind,source=$BASELINE/bag,target=/field/bag,readonly" \
+  --mount "type=bind,source=$RUN/fastlio-runtime,target=/ros2_ws/src/FAST_LIO" \
+  inspection-navigation-arm64:dev bash
+
+# 初始化
+source /opt/ros/humble/setup.bash &&
+source /artifacts/install/setup.bash &&
+# 執行建圖 occupied-radius是pcd轉2d地圖外擴格數量
+python3 /field/offline_test.py mapping --rate 0.35 --occupied-radius 0
+
+# 進行導航測試  
+python3 /field/offline_test.py localization --rate 0.30 
+
+
