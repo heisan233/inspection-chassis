@@ -17,6 +17,8 @@ output=$(output_dir "$name")
 
 stop_recording() {
   local state pid bag status deadline
+  # 当前 UTC 时间后缀使用连字符，同时兼容旧检查允许的 T 格式。
+  local bag_name_pattern='^bag(-[0-9]{8}[-T][0-9]{6}Z)?$'
   state=$(docker exec "$name" cat "$BAG_STATE" 2>/dev/null || true)
   if docker exec "$name" flock -n -E 75 "$BAG_LOCK" true; then
     if [[ -z "$state" ]]; then
@@ -28,7 +30,7 @@ stop_recording() {
     [[ "$status" == 75 ]] || fail '无法确认当前录包状态。'
     [[ -n "$state" ]] || fail '录包由其他方式启动，请在原录包终端正常退出。'
     read -r pid bag <<< "$state"
-    [[ "$pid" =~ ^[0-9]+$ && "$bag" =~ ^bag(-[0-9]{8}T[0-9]{6}Z)?$ ]] ||
+    [[ "$pid" =~ ^[0-9]+$ && "$bag" =~ $bag_name_pattern ]] ||
       fail '录包状态文件无效。'
     # 只向当前容器中持有录包锁且命令确认为 ros2 bag record 的进程发送 SIGINT。
     docker exec "$name" bash -ec '
@@ -49,7 +51,7 @@ stop_recording() {
       fail '等待录包退出超时，请保留建图容器并检查录包日志。'
   fi
   read -r pid bag <<< "$state"
-  [[ "$bag" =~ ^bag(-[0-9]{8}T[0-9]{6}Z)?$ && -s "$output/$bag/metadata.yaml" ]] ||
+  [[ "$bag" =~ $bag_name_pattern && -s "$output/$bag/metadata.yaml" ]] ||
     fail '录包未生成有效 metadata.yaml，请检查录包日志。'
   printf '录包已正常保存：%s/%s\n' "$output" "$bag"
 }
