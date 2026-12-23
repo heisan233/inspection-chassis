@@ -1,6 +1,8 @@
-# 在 ROG 上编译 ARM64 导航工作区
+# ARM64 导航构建与实车验证
 
 在 x86_64 ROG 上，通过 QEMU 运行 Ubuntu 22.04 和 ROS 2 Humble 的 ARM64 容器。编译镜像包含 Livox-SDK2 v1.3.1、Jammy 的 Open3D 0.14.1 开发包、PCL 和 Nav2。
+
+Jetson 实车已通过离线录包回归、实时建图、ICP 定位和 Nav2 自主导航验证。建图、导航和宿主机统一使用 ROS 网域 30 和 Fast DDS UDP 配置。底盘本地 RViz 操作、SSH 操作、结果目录及实车验收记录见 [Jetson 实车建图与导航](JETSON_USAGE.md)。
 
 ## 用现有镜像编译
 
@@ -83,7 +85,7 @@ docker buildx build --platform linux/arm64 --load --network none --provenance=fa
   --tag "$IMAGE" "$NAV/docker/arm64"
 ```
 
-默认命令启动 `navigation_stack.launch.py`。将同一场地的 `site.pcd`、`site.yaml` 和 YAML 引用的地图图像挂载至 `/maps`，保留 YAML 内的相对路径。启动参数 `publish_initial_pose:=false` 关闭旧展厅固定初始位姿的发布。实际接入底盘时，雷达网卡地址和 ROS DDS 环境使用该底盘的配置。
+默认命令启动 `navigation_stack.launch.py`。将同一场地的 `site.pcd`、`site.yaml` 和 YAML 引用的地图图像挂载至 `/maps`，保留 YAML 内的相对路径。启动参数 `publish_initial_pose:=false` 关闭旧展厅固定初始位姿的发布。实际接入底盘时，雷达网卡地址和 ROS DDS 环境使用该底盘的配置。实车手动运行时，建图和导航使用相同的宿主机 DDS 环境文件与 UDP 配置，参见 [实车运行步骤](JETSON_USAGE.md#运行环境与通信配置)。
 
 ```bash
 docker image save "$IMAGE" | gzip -1 > inspection-navigation-arm64.tar.gz
