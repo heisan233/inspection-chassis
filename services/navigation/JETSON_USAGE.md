@@ -31,6 +31,126 @@ SKIP_DEFAULT_XML=1
 
 当前底盘 `hkc` 用户的 `~/.bashrc` 已自动载入 ROS 2 与 DDS 环境。以下宿主机命令仍显式加载环境，便于在不同终端复现。
 
+## 两个便捷操作入口
+
+宿主机日常操作使用 [scripts/start_mapping.sh](scripts/start_mapping.sh) 和 [scripts/start_navigation.sh](scripts/start_navigation.sh)。原来的独立功能脚本集中在 [scripts/functions/](scripts/functions/)，由两个入口调用，也可以用于单独排查问题。脚本使用已验证的 ARM64 镜像、原导航配置和宿主机 DDS。以下命令从底盘的 `/mnt/nvme2t/hei_san/inspection-chassis/services/navigation` 目录执行。
+
+### 建图
+
+```bash
+bash scripts/start_mapping.sh
+```
+
+默认流程：
+
+1. 在 `/mnt/nvme2t/hei_san/results` 下创建 UTC 时间命名的结果目录，启动建图容器、雷达和 FAST-LIO。
+2. 等待 `/odom_lio` 数据就绪。本机有图形会话时自动启动建图 RViz，SSH 无图形会话时自动跳过。录包默认关闭。
+3. 在当前终端自动启动键盘控制（初始线速度 0.10 m/s、角速度 0.20 rad/s）。确认现场安全后由操作员手动按键控制底盘。
+4. 按 `Ctrl+C` 退出键盘控制并停稳。脚本自动停止本轮录包（若已启用）、保存 PCD 并转换 PGM/YAML，最后正常结束建图容器及该轮 RViz。
+5. 输出本轮结果总目录，后续导航可直接选择该目录。
+
+如需录包并指定结果父目录：
+
+```bash
+bash scripts/start_mapping.sh --record --output-dir /mnt/nvme2t/hei_san/results
+```
+
+也可以调整地图转档和控制参数：
+
+```bash
+bash scripts/start_mapping.sh --record --resolution 0.05 \
+  --z-min -1.2 --z-max -0.08 --padding 1.0 --occupied-radius 0 \
+  --speed 0.10 --turn 0.20
+```
+
+常用选项：
+
+| 选项 | 功能 |
+| --- | --- |
+| `--record` / `--no-record` | 是否录包 |
+| `--output-dir <目录>` | 结果父目录，每轮自动建立时间子目录 |
+| `--rviz` / `--no-rviz` | 显式开启或关闭 RViz |
+| `--auto-save` / `--no-auto-save` | 键盘退出后是否自动存图和结束容器 |
+| `--resolution`、`--z-min`、`--z-max`、`--padding`、`--occupied-radius` | 二维地图转换参数 |
+| `--speed`、`--turn` | 键盘初始线速度和角速度 |
+| `--no-teleop` | 仅启动建图，手动执行存图及结束（适用于原地建图） |
+
+选择 `--no-auto-save` 时，键盘退出后停止录包，保留建图容器供手动操作。选择 `--no-teleop` 时，建图程序及可选 RViz、录包保持运行。在确认底盘停稳后，可通过同一个主入口进行单独操作：
+
+```bash
+# 手动存图（必要时可以传入转档参数）
+bash scripts/start_mapping.sh --save
+# 仅重新转换已有 PCD
+bash scripts/start_mapping.sh --save --convert-only --occupied-radius 0
+# 本地桌面重新打开当前建图的 RViz
+bash scripts/start_mapping.sh --rviz-only
+# 正常终止录包、建图容器及该轮 RViz
+bash scripts/start_mapping.sh --stop
+```
+
+如果自动存图或转换失败，建图容器及中间结果会保留，检查日志后可使用 `--save` 或 `--save --convert-only` 重试。手动停止前先退出键盘控制。
+
+### 导航
+
+使用建图结束时打印的实际结果目录：
+
+```bash
+bash scripts/start_navigation.sh /mnt/nvme2t/hei_san/results/jetson-test-YYYYMMDD-HHMMSSZ
+```
+
+导航入口启动后台导航容器，检查成套地图、ICP 定位信息和 Nav2 生命周期状态。底盘本地桌面自动启动导航 RViz，SSH 无图形会话时自动跳过。操作员从 RViz 或 ROS 2 Action 发布导航目标。
+
+也可以选择已有地图目录和具体文件名：
+
+```bash
+bash scripts/start_navigation.sh --map-dir /absolute/path/to/maps \
+  --pcd moving.pcd --yaml moving.yaml
+```
+
+地图目录会只读挂载到容器。保留 YAML 到配套图像的相对路径。导航使用原有 `mid360s_robot/nav2_params.yaml` 和默认行为树。若不需要 RViz，可加 `--no-rviz`，`--rviz` 则显式启动图形界面。还可通过 `--no-wait` 选择自行检查导航就绪状态。
+
+```bash
+# 本地桌面重新打开正在运行的导航对应的 RViz
+bash scripts/start_navigation.sh --rviz-only
+# 结束导航和本轮 RViz
+bash scripts/start_navigation.sh --stop
+```
+
+导航容器在后台持续运行，关闭 RViz 后仍可接收 ROS 2 Action 请求。结束导航前确认任务已取消或完成、底盘停稳，再执行 `--stop`。
+
+### 配置与结果管理
+
+默认配置位于 `scripts/functions/config.env`，包括镜像、结果根目录、CPU/内存、地图库转换参数、键盘速度、自动录包与保存选项。ROS DDS 仍直接读取 `/etc/ros/fastdds/ros2_fastdds.env`。支持同名环境变量或 `NAV_CONFIG` 指定的 Bash 配置文件覆盖默认设置，命令行显式选项可覆盖对应的默认值。
+
+建图及导航结果使用同一个总目录，每次导航独立保存至时间子目录，无需在多个终端间传递 Bash 的 `RUN` 变量。
+
+```text
+jetson-test-YYYYMMDD-HHMMSSZ/
+├── run-info.json
+├── mapping/
+│   ├── maps/
+│   │   ├── moving.pcd
+│   │   ├── moving.pgm
+│   │   ├── moving.yaml
+│   │   └── archive/       # 再次保存地图时出现
+│   ├── bag/               # 可选录包
+│   ├── config/
+│   ├── map-summary.json
+│   ├── stop-summary.json
+│   └── logs/
+└── navigation/
+    ├── nav-YYYYMMDD-HHMMSSZ/
+    │   ├── run-info.json
+    │   ├── config/
+    │   ├── stop-summary.json
+    │   └── logs/
+    └── nav-YYYYMMDD-HHMMSSZ/ # 再次导航时创建
+```
+
+建图使用原有 `navigation mapping.launch.py`，同时启动 Livox 和 FAST-LIO，关闭容器内 RViz 及静态 map -> odom 发布。合并日志为 `mapping/logs/mapping-stack.log`，录包及 RViz 日志也存放在对应的 logs 目录。存图时先在 `mapping/maps/.pending/` 写入中间结果，三份地图均可用后发布到 `mapping/maps/`；原有地图在再次保存时会归档。
+
+便捷入口只管理由新脚本带有自身标记启动的容器。首次切换前，按原手动流程结束此前已启动的同名建图和导航容器。同一时刻保持一套雷达及导航进程。以下保留原手动操作步骤，便于诊断及学习。
+
 ## 一、建图
 
 使用 1 个建图容器和 5 个终端。通过 SSH 操作时可跳过终端 4 的 RViz，其他步骤相同。

@@ -35,6 +35,16 @@ bash services/navigation/docker/arm64/build-workspace.sh
 
 ## 用录包验证建图、定位和规划
 
+可使用宿主机脚本自动创建时间命名的离线结果目录，并复用下述已有 ARM64 安装产物、依赖镜像和测试工具。示例在仓库根目录执行，录包路径替换为实际路径。
+
+```bash
+bash services/navigation/scripts/start_mapping.sh --offline --bag /absolute/path/to/bag
+```
+
+支持 `--mapping-rate`、`--localization-rate`、`--occupied-radius` 、`--nav2-map` 和 `--output-dir` 参数。默认分别以 0.35 倍和 0.30 倍回放，地图额外外扩格数为 0。输出包括地图、JSON 摘要、`run-info.json` 及 `console.log`，使用独立的网络和 DDS 环境。ROG 上若 ARM64 镜像无法执行，先按本页的 QEMU 检查步骤处理。
+
+下面是用于理解参数和诊断问题的手动回归命令。
+
 编译完成后，从仓库根目录运行下面的命令。把 `BAG_DIR` 换成含有 `metadata.yaml` 的 ROS 2 录包目录。示例使用关闭网络的 ARM64 容器，将录包和安装产物只读挂载，输出写入新建的宿主机目录。
 
 ```bash
