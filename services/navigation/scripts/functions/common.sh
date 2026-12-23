@@ -203,33 +203,66 @@ wait_mapping_ready() {
 }
 
 wait_navigation_ready() {
-  local name=$1 output=$2 node ready deadline=$((SECONDS + NAV_NAVIGATION_READY_TIMEOUT))
+  local name=$1 output=$2
   local lifecycle_log="$output/logs/navigation-ready.log"
-  printf '等待定位和 Nav2 生命周期节点就绪 ...\n'
+  local confidence_log="$output/logs/localization-ready.log"
+  local total_timeout=$NAV_NAVIGATION_READY_TIMEOUT
+  local manager_timeout=$NAV_LIFECYCLE_QUERY_TIMEOUT
+  local confidence_timeout=$NAV_LOCALIZATION_QUERY_TIMEOUT
+  local deadline remaining limit status result seconds
+
+  for seconds in "$total_timeout" "$manager_timeout" "$confidence_timeout"; do
+    [[ "$seconds" =~ ^[1-9][0-9]*$ ]] || fail '导航就绪检查的超时参数必须为正整数秒。'
+  done
+  deadline=$((SECONDS + total_timeout))
+  : > "$lifecycle_log"
+  : > "$confidence_log"
+  printf '等待定位和 Nav2 生命周期节点就绪（最长 %s 秒）...\n' "$total_timeout"
+
   while (( SECONDS < deadline )); do
     if ! container_running "$name"; then
       show_startup_failure "$output/logs/navigation-stack.log"
       fail '导航容器提前退出。'
     fi
-    if docker exec "$name" timeout 12 "$ENTRYPOINT" ros2 lifecycle get --no-daemon --spin-time 5 \
-      > "$lifecycle_log" 2>&1; then
-      ready=true
-      for node in map_server planner_server controller_server bt_navigator behavior_server waypoint_follower; do
-        if ! grep -Eq "^/?$node: active( |$)" "$lifecycle_log"; then
-          ready=false
-          break
-        fi
-      done
-      if [[ "$ready" == true ]] && docker exec "$name" timeout 8 "$ENTRYPOINT" \
-        ros2 topic echo /localization_3d_confidence --once > "$output/logs/localization-ready.log" 2>&1; then
-        cat "$output/logs/localization-ready.log" "$lifecycle_log"
+
+    # lifecycle_manager_navigation 统一管理导航节点。查询它的 is_active
+    # 服务可以确认全部受管理节点已激活，避免逐个查询整个 ROS 网域。
+    remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || break
+    limit=$manager_timeout
+    if (( limit > remaining )); then limit=$remaining; fi
+    status=0
+    result=$(docker exec -e PYTHONUNBUFFERED=1 "$name" timeout "$limit" "$ENTRYPOINT" \
+      ros2 service call /lifecycle_manager_navigation/is_active std_srvs/srv/Trigger '{}' 2>&1) || status=$?
+    printf '[%s] exit=%s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$status" "$result" >> "$lifecycle_log"
+
+    if (( status == 0 )) && grep -Fq 'Trigger_Response(success=True,' <<< "$result"; then
+      remaining=$((deadline - SECONDS))
+      (( remaining > 0 )) || break
+      limit=$confidence_timeout
+      if (( limit > remaining )); then limit=$remaining; fi
+      status=0
+      result=$(docker exec -e PYTHONUNBUFFERED=1 "$name" timeout "$limit" "$ENTRYPOINT" \
+        ros2 topic echo /localization_3d_confidence --once 2>&1) || status=$?
+      printf '[%s] exit=%s\n%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$status" "$result" >> "$confidence_log"
+      if (( status == 0 )) && grep -q '^data: ' <<< "$result"; then
+        printf 'Nav2 生命周期管理器确认全部受管理节点已经激活。\n%s\n' "$result"
         printf 'Nav2 已就绪，可接收导航目标。\n'
         return
       fi
+      printf 'Nav2 已激活，等待 ICP 定位信心（查询退出码 %s）。\n' "$status"
+    elif (( status == 124 )); then
+      printf 'Nav2 就绪查询超时（%s 秒），继续等待。\n' "$limit"
+    elif (( status != 0 )); then
+      printf 'Nav2 就绪查询未完成（退出码 %s），继续等待。\n' "$status"
+    else
+      printf 'Nav2 生命周期管理器尚未全部激活，继续等待。\n'
     fi
-    sleep 1
+    if (( SECONDS < deadline )); then sleep 1; fi
   done
+
   show_startup_failure "$output/logs/navigation-stack.log"
+  printf '定位及导航就绪检查日志：%s、%s\n' "$lifecycle_log" "$confidence_log" >&2
   fail '等待 Nav2 就绪超时，容器及输出保留供排查。'
 }
 

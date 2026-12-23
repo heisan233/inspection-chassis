@@ -98,7 +98,7 @@ bash scripts/start_mapping.sh --stop
 bash scripts/start_navigation.sh /mnt/nvme2t/hei_san/results/jetson-test-YYYYMMDD-HHMMSSZ
 ```
 
-导航入口启动后台导航容器，检查成套地图、ICP 定位信息和 Nav2 生命周期状态。底盘本地桌面自动启动导航 RViz，SSH 无图形会话时自动跳过。操作员从 RViz 或 ROS 2 Action 发布导航目标。
+导航入口启动后台导航容器，检查成套地图，通过 `/lifecycle_manager_navigation/is_active` 确认全部受管理的 Nav2 节点已激活，再读取 ICP 定位信心。总等待时间默认 180 秒，单次生命周期服务和定位信心查询分别最多等待 30 秒和 15 秒，可在 `scripts/functions/config.env` 调整；每次查询结果及退出码分别写入 `navigation-ready.log` 和 `localization-ready.log`。底盘本地桌面自动启动导航 RViz，SSH 无图形会话时自动跳过。操作员从 RViz 或 ROS 2 Action 发布导航目标。
 
 也可以选择已有地图目录和具体文件名：
 
