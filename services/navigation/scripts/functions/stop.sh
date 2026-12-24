@@ -10,8 +10,8 @@ esac
 lock_live_operations
 name=$(managed_container "$mode")
 output=$(output_dir "$name")
+ensure_teleop_inactive "$output"
 if [[ "$mode" == mapping ]]; then
-  ensure_teleop_inactive "$output"
   if ! docker exec "$name" flock -n -E 75 "$BAG_LOCK" true; then
     fail '录包仍在运行或无法确认录包状态，请先在录包终端 Ctrl+C 正常停止录包。'
   fi

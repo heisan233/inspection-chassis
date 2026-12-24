@@ -380,7 +380,7 @@ stop_rviz_for_output() {
 ensure_teleop_inactive() {
   local output=$1
   if [[ -e "$output/.teleop.lock" ]] && ! flock -n "$output/.teleop.lock" true; then
-    fail '键盘控制仍在运行，请先在建图终端 Ctrl+C 退出键盘控制。'
+    fail '键盘控制仍在运行，请先在控制终端按 Ctrl+C 退出。'
   fi
 }
 

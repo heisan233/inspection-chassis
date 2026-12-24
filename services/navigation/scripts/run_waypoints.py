@@ -281,7 +281,7 @@ def run(root, route, points, args, ros_args):
     parent = result_parent(root, metadata, args)
     lock = (
         exclusive_lock(Path(f"/tmp/inspection-navigation-route-{os.getuid()}.lock"),
-                       "已有多点导航脚本在执行")
+                       "已有多点导航或采点键盘控制程序运行")
         if args.execute else nullcontext()
     )
     with lock, ros_node("inspection_waypoint_runner", ros_args) as (rclpy, node, buffer):
