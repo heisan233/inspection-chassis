@@ -351,7 +351,7 @@ def main():
         route_path = root / ROUTES_FILE
         points = load_routes(root, metadata)["navigation_points"] if route_path.exists() else []
         if args.run is not None:
-            helper = Path(__file__).resolve().parent / "functions" / "record_waypoint_session.sh"
+            helper = Path(__file__).resolve().parent / "record_waypoint_session.sh"
             os.execvp("bash", [
                 "bash", str(helper), str(args.run.resolve()), args.pcd, args.yaml,
                 str(args.tf_max_age), str(args.wait_timeout), *ros_args,

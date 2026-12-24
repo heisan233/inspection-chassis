@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/waypoint_common.sh"
 
 (( $# >= 5 )) || fail '请从 record_waypoint.py 指定建图结果目录启动采点。'
 run=$1 pcd=$2 map_yaml=$3 tf_max_age=$4 wait_timeout=$5
@@ -10,7 +10,12 @@ load_host_ros
 if container_running inspection-navigation; then
   fail '整机巡检的 inspection-navigation 正在运行，请先协调导航使用。'
 fi
-bash "$SCRIPT_DIR/start_navigation.sh" "$run" --pcd "$pcd" --yaml "$map_yaml"
+rviz_args=()
+case "${WAYPOINT_RVIZ_MODE:-auto}" in
+  on) rviz_args=(--rviz) ;;
+  off) rviz_args=(--no-rviz) ;;
+esac
+bash "$SCRIPT_DIR/start_navigation.sh" "$run" --pcd "$pcd" --yaml "$map_yaml" "${rviz_args[@]}"
 
 name=$(managed_container navigation)
 output=$(output_dir "$name")
@@ -40,6 +45,11 @@ finish_control() {
   fi
   rm -f -- "$session/lease" "$session/status"
   rmdir -- "$session"
+  if (( status == 0 )); then
+    stop_waypoint_navigation "$output"
+  else
+    printf '采点未正常结束，保留导航容器供检查。确认停稳后执行 bash scripts/start_navigation.sh --stop。\n' >&2
+  fi
   exit "$status"
 }
 trap finish_control EXIT
@@ -74,6 +84,6 @@ else
   show_control_command
 fi
 
-printf '采集完成并停稳后，在此终端按 Ctrl+C 保存点位并退出键盘控制。随后请正常停止导航容器。\n'
-python3 "$SCRIPT_DIR/record_waypoint.py" --map-dir "$run/mapping/maps" \
+printf '采集完成并停稳后，在此终端按 Ctrl+C 保存点位并退出键盘控制。控制退出后自动关闭本轮采点容器。\n'
+python3 "$FUNCTIONS_DIR/record_waypoint.py" --map-dir "$run/mapping/maps" \
   --pcd "$pcd" --yaml "$map_yaml" --tf-max-age "$tf_max_age" --wait-timeout "$wait_timeout" "$@" 7>&-

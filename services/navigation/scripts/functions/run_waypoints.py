@@ -231,36 +231,51 @@ def result_parent(root, metadata, args):
     return args.output_dir or parent
 
 
-def execute_route(navigator, points, summary, summary_path):
+def execute_route(navigator, points, summary, summary_path, cycles=1):
     def save_summary():
         atomic_write(summary_path, json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
 
+    summary.update(cycles=cycles, completed_cycles=0)
     save_summary()
     try:
         start = navigator.ready()
-        for point in points:
+        cycle = 0
+        while cycles == 0 or cycle < cycles:
             navigator.check_cancelled()
-            name = point["name"]
-            entry = {
-                "name": name,
-                "start_pose": {key: start[key] for key in ("position", "orientation")},
-                "goal_pose": {key: point[key] for key in ("position", "orientation")},
-                "state": "running",
-            }
-            summary["points"].append(entry)
-            save_summary()
-            started = time.monotonic()
-            print(f"处理点位 {name} ...", flush=True)
-            try:
-                start = navigator.run_point(point, start, entry)
-                entry["state"] = "succeeded"
-                print(f"点位 {name} 成功", flush=True)
-            except (ValueError, RuntimeError, TimeoutError) as exc:
-                entry["state"] = "cancelled" if isinstance(exc, RouteCancelled) else "failed"
-                entry["error"] = str(exc)
-                raise
-            finally:
-                entry["elapsed_s"] = round(time.monotonic() - started, 3)
+            cycle += 1
+            summary.update(cycle=cycle, points=[], cycle_started_at_utc=utc_now().isoformat(timespec="seconds"))
+            print(f"开始第 {cycle} 轮（共 {cycles or '无限'} 轮）", flush=True)
+            for point in points:
+                navigator.check_cancelled()
+                name = point["name"]
+                entry = {
+                    "name": name,
+                    "start_pose": {key: start[key] for key in ("position", "orientation")},
+                    "goal_pose": {key: point[key] for key in ("position", "orientation")},
+                    "state": "running",
+                }
+                summary["points"].append(entry)
+                save_summary()
+                started = time.monotonic()
+                print(f"处理点位 {name} ...", flush=True)
+                try:
+                    start = navigator.run_point(point, start, entry)
+                    entry["state"] = "succeeded"
+                    print(f"点位 {name} 成功", flush=True)
+                except (ValueError, RuntimeError, TimeoutError) as exc:
+                    entry["state"] = "cancelled" if isinstance(exc, RouteCancelled) else "failed"
+                    entry["error"] = str(exc)
+                    raise
+                finally:
+                    entry["elapsed_s"] = round(time.monotonic() - started, 3)
+            summary["completed_cycles"] = cycle
+            if cycles != 1:
+                # 每轮独立落盘，持续巡检时内存及每次写入量只与单轮点数相关。
+                snapshot = dict(summary, state="succeeded",
+                                finished_at_utc=utc_now().isoformat(timespec="seconds"))
+                atomic_write(summary_path.with_name(f"cycle-{cycle:06d}.json"),
+                             json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n")
+            print(f"第 {cycle} 轮已完成。", flush=True)
         summary["state"] = "succeeded"
         return 0
     except RouteCancelled as exc:
@@ -288,6 +303,8 @@ def run(root, route, points, args, ros_args):
         navigator = WaypointNavigator(rclpy, node, buffer, args)
         start_time = utc_now()
         output = parent / f"route-{start_time:%Y%m%d-%H%M%SZ}"
+        if output.exists():
+            output = parent / f"route-{start_time:%Y%m%d-%H%M%S%fZ}"
         output.mkdir(parents=True)
         summary_path = output / "summary.json"
         summary = {
@@ -304,7 +321,12 @@ def run(root, route, points, args, ros_args):
         try:
             for sig in (signal.SIGINT, signal.SIGTERM):
                 previous[sig] = signal.signal(sig, navigator.request_cancel)
-            return execute_route(navigator, points, summary, summary_path)
+            if not args.execute and args.cycles != 1 and points[-1]["name"] != points[0]["name"]:
+                # 循环时只需在预检中额外核对一次末点到首点的连接段。
+                points = [*points, points[0]]
+                summary["check_return_leg"] = True
+            return execute_route(navigator, points, summary, summary_path,
+                                 args.cycles if args.execute else 1)
         finally:
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
@@ -317,6 +339,7 @@ def main():
     mode.add_argument("--list", action="store_true", help="只校验并列出保存的点位")
     mode.add_argument("--plan-only", action="store_true", help="仅逐段计算路径（默认）")
     mode.add_argument("--execute", action="store_true", help="执行实车导航，发出目标前请确认底盘及操控权限")
+    parser.add_argument("--cycles", type=int, default=1, help="实车总轮数，0 持续执行；多轮预检包含末点到首点")
     parser.add_argument("--points", nargs="+", help="按指定名称和顺序执行，省略时使用文件顺序")
     parser.add_argument("--nav-run", type=Path, help="导航启动结果目录，核对地图并将结果归入该轮 routes/")
     parser.add_argument("--output-dir", type=Path, help="路线结果的父目录，默认使用导航结果或地图父目录下的 routes/")
@@ -324,6 +347,8 @@ def main():
     parser.add_argument("--timeout", type=positive_seconds, help="每段 Action 超时秒数（规划默认 30，导航默认 300）")
     parser.add_argument("--tf-max-age", type=positive_seconds, default=2.0, help="TF 最大时龄，单位秒（默认 2）")
     args, ros_args = parse_with_ros(parser)
+    if args.cycles < 0:
+        parser.error("--cycles 应为非负整数")
     args.timeout = args.timeout or (300.0 if args.execute else 30.0)
     try:
         root = args.map_dir.resolve()

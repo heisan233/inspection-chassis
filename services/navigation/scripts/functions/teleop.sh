@@ -47,43 +47,7 @@ unlock_live_operations
 load_host_ros
 
 if [[ -n "$nav_run" ]]; then
-  python3 - <<'PYROS'
-import time
-
-from action_msgs.msg import GoalStatus, GoalStatusArray
-import rclpy
-from rclpy.qos import DurabilityPolicy, QoSProfile
-
-topic = "/navigate_to_pose/_action/status"
-active_states = {
-    GoalStatus.STATUS_ACCEPTED,
-    GoalStatus.STATUS_EXECUTING,
-    GoalStatus.STATUS_CANCELING,
-}
-active = False
-
-def receive(message):
-    global active
-    active = any(goal.status in active_states for goal in message.status_list)
-
-rclpy.init()
-node = rclpy.create_node("inspection_waypoint_teleop_check")
-try:
-    node.create_subscription(
-        GoalStatusArray, topic, receive,
-        QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
-    )
-    deadline = time.monotonic() + 3.0
-    while time.monotonic() < deadline:
-        rclpy.spin_once(node, timeout_sec=0.1)
-    if node.count_publishers(topic) != 1:
-        raise SystemExit("无法确认当前 ROS 网域中只有一个 Nav2 导航服务，未启动键盘控制。")
-    if active:
-        raise SystemExit("Nav2 正在执行目标，请先取消导航任务再使用键盘控制。")
-finally:
-    node.destroy_node()
-    rclpy.try_shutdown()
-PYROS
+  python3 "$FUNCTIONS_DIR/check_navigation_idle.py"
 fi
 printf '确认现场安全后，通过键盘手动控制底盘，Ctrl+C 退出。\n'
 command=(ros2 run teleop_twist_keyboard teleop_twist_keyboard

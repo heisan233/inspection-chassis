@@ -363,3 +363,101 @@ bash scripts/functions/run_offline.sh \
 # localization-summary.json
 # run-info.json
 # console.log
+
+
+<===================================六.巡檢點位採集與多點導航===================================>
+
+----------------啟動一鍵採點----------------
+
+# 在 Jetson 本機桌面終端或 SSH 終端執行
+# RUN 換成目前場地的建圖結果總目錄
+NAV=/mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+RUN=/mnt/nvme2t/hei_san/results/jetson-test-20261224-034158Z
+MAPS="$RUN/mapping/maps"
+
+python3 "$NAV/scripts/functions/record_waypoint.py" "$RUN"
+
+# 每到一點，底盤停穩後在採點終端按空格暫存
+# SSH 操作請另開一個終端執行採點終端印出的完整鍵盤控制指令
+# 底盤停穩後，在採點終端按一次 Ctrl+C
+# 程式會保存本輪用空格暫存的所有點位，然後退出
+
+
+----------------保存後確認採點用的導航容器已關閉----------------
+
+# 確認終端已顯示保存成功，點位文件位於地圖旁
+ls -lh "$MAPS/routes.yaml"
+
+# 正常保存後會退出本輪鍵盤控制、自動關閉採點容器和該輪 RViz
+# 若控制未確認退出，先核對底盤已停穩和鍵盤控制狀態，再手動收尾
+# bash "$NAV/scripts/start_navigation.sh" --stop
+# 每次採點完成後，必須用同一份地圖重新啟動導航，再做純規劃及實車測試
+
+
+----------------使用同一份地圖重新啟動導航----------------
+
+# 以下都在 Jetson 宿主機的同一個終端執行
+source /opt/ros/humble/setup.bash
+set -a
+source /etc/ros/fastdds/ros2_fastdds.env
+set +a
+
+bash "$NAV/scripts/start_navigation.sh" "$RUN"
+
+# 等待 ICP 定位及 Nav2 就緒，再取得新一輪導航結果目錄
+NAV_RUN=$(docker inspect \
+  --format '{{ index .Config.Labels "inspection.navigation.output-dir" }}' \
+  inspection-navigation-nav)
+
+# 查看這份地圖保存的點位及順序
+python3 "$NAV/scripts/functions/run_waypoints.py" --map-dir "$MAPS" --list
+
+
+----------------先做純路徑規劃----------------
+
+python3 "$NAV/scripts/functions/run_waypoints.py" \
+  --map-dir "$MAPS" \
+  --nav-run "$NAV_RUN" \
+  --plan-only
+
+# 第一段從底盤當前位姿起算，後續按 routes.yaml 的點位順序規劃
+# 確認每一段都成功，再執行多點導航
+# 若只測部分點位，規劃和導航都加上相同的 --points 點名1 點名2
+
+
+----------------確認後執行多點導航----------------
+
+# 下列 --execute 會發送實車目標。確認現場安全、無其他操作者後再執行
+
+python3 "$NAV/scripts/functions/run_waypoints.py" \
+  --map-dir "$MAPS" \
+  --nav-run "$NAV_RUN" \
+  --execute \
+  --cycles 1
+
+# 中途取消時按 Ctrl+C，等待取消結果並確認底盤停穩
+# 規劃與導航各有一份 summary.json，終端會印出實際路徑
+# 測試結束後，如需關閉導航容器
+bash "$NAV/scripts/start_navigation.sh" --stop
+
+----------------分功能腳本的其他可用參數----------------
+
+# record_waypoint.py 直接連接已啟動的導航，單點保存後保留此導航
+python3 "$NAV/scripts/functions/record_waypoint.py" --map-dir "$MAPS" --name point1
+
+# --map-dir      使用運行中的導航，與建圖總目錄二選一
+# --pcd / --yaml 採點用地圖文件名，默認 moving.pcd 和 moving.yaml
+# --name         指定單一點名，默認採用空格連續採點
+# --replace      配合 --name 更新已有位姿，保留原有預置點
+# --tf-max-age   TF 最大時齡，默認 2 秒
+# --wait-timeout 等待首個有效 TF，默認 10 秒
+
+# run_waypoints.py 默認純規劃，只有 --execute 會發布實車目標
+# --cycles       實車總輪數，默認 1，0 持續到取消或失敗
+# --points       指定點名和順序，省略時使用 routes.yaml 中的順序
+# --output-dir   覆蓋路線結果父目錄，默認為本輪導航或地圖父目錄下的 routes/
+# --ready-timeout  ROS 就緒及 Action 接收目標的等待時間，默認 20 秒
+# --timeout      每一段的超時秒數，純規劃默認 30，實車默認 300
+# --tf-max-age   TF 最大時齡，默認 2 秒
+# 多輪預規劃額外檢查從最後一點返回首點的路段一次
+# --list、--plan-only、--execute 三者互斥，兩個 Python 工具均支持 --help

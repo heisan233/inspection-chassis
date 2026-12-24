@@ -192,71 +192,78 @@ bash scripts/start_mapping.sh --offline \
 
 <===================================五.巡檢點位採集與多點導航===================================>
 
+# 每個 Jetson 終端先進入導航項目目錄
+cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+
 ----------------啟動一鍵採點----------------
 
-# 在 Jetson 本機桌面終端或 SSH 終端執行
-# RUN 換成目前場地的建圖結果總目錄
-NAV=/mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+# 默認從 results 中列出可用地圖，輸入編號選擇
+bash scripts/start_waypoint_recording.sh
+
+
+# 也可以直接傳入建圖結果總目錄，然後運行
 RUN=/mnt/nvme2t/hei_san/results/jetson-test-20261224-034158Z
-MAPS="$RUN/mapping/maps"
+bash scripts/start_waypoint_recording.sh "$RUN"
 
-python3 "$NAV/scripts/record_waypoint.py" "$RUN"
-
-# 底盤停穩後，在採點終端按一次 Ctrl+C
-# 程式會保存本輪用空格暫存的所有點位，然後退出
-
-
-----------------保存後關閉採點用的導航容器----------------
-
-# 確認終端已顯示保存成功，點位文件位於地圖旁
-ls -lh "$MAPS/routes.yaml"
-
-# 採點退出後導航容器仍會運行
-# 每次採點完成後，先正常關閉這個容器，再重新啟動導航
-bash "$NAV/scripts/start_navigation.sh" --stop
+# 啟動導航、等待定位及 Nav2 就緒，自動打開採點和鍵盤控制
+# 純 SSH 時，另開一個 SSH 終端，執行腳本印出的鍵盤控制指令
+# 每到一個點，停穩後在採點終端按空格暫存位姿
+# 採完停穩，在採點終端按一次 Ctrl+C 保存本輪點位並退出控制
+# 保存位置為建圖結果目錄下的 mapping/maps/routes.yaml
+# 正常保存後會自動關閉採點容器及該輪 RViz，等待關閉完成再繼續
 
 
-----------------使用同一份地圖重新啟動導航----------------
+----------------使用同一份地圖啟動多點導航----------------
 
-# 以下都在 Jetson 宿主機的同一個終端執行
-source /opt/ros/humble/setup.bash
-set -a
-source /etc/ros/fastdds/ros2_fastdds.env
-set +a
+bash scripts/start_waypoint_navigation.sh
 
-bash "$NAV/scripts/start_navigation.sh" "$RUN"
-
-# 等待 ICP 定位及 Nav2 就緒，再取得新一輪導航結果目錄
-NAV_RUN=$(docker inspect \
-  --format '{{ index .Config.Labels "inspection.navigation.output-dir" }}' \
-  inspection-navigation-nav)
-
-# 查看這份地圖保存的點位及順序
-python3 "$NAV/scripts/run_waypoints.py" --map-dir "$MAPS" --list
+# 未配置地圖時，按編號選擇剛才採點的同一份地圖
+# 每次啟動都會用選定的地圖重新創建導航容器，等待 ICP 和 Nav2 就緒
+# 默認按 routes.yaml 順序預先規劃所有路段，成功後等待你確認
+# 確認現場安全及底盤操控權後輸入 START 發車，其他輸入退出
+# 默認執行一輪，任務完成後導航容器及已開啟的 RViz 會繼續運行
 
 
-----------------先做純路徑規劃----------------
+----------------多點導航可選操作（每次選一條）----------------
 
-python3 "$NAV/scripts/run_waypoints.py" \
-  --map-dir "$MAPS" \
-  --nav-run "$NAV_RUN" \
-  --plan-only
+# 只規劃，底盤不移動
+bash scripts/start_waypoint_navigation.sh "$RUN" --plan-only
 
-# 第一段從底盤當前位姿起算，後續按 routes.yaml 的點位順序規劃
-# 確認每一段都成功，再執行多點導航
-# 若只測部分點位，規劃和導航都加上相同的 --points 點名1 點名2
+# 按指定點名及順序行駛三輪，替換為實際採集的點名
+bash scripts/start_waypoint_navigation.sh "$RUN" --points point1 point2 point3 --cycles 3
+
+# 持續循環，Ctrl+C 取消任務，等待取消結果並確認底盤停穩
+bash scripts/start_waypoint_navigation.sh "$RUN" --cycles 0
+
+# 跳過發車前的純規劃，仍需輸入 START 確認實車導航
+bash scripts/start_waypoint_navigation.sh "$RUN" --no-plan
+
+# --cycles N     實車總輪數，默認 1。0 表示持續運行，取消或失敗即停止
+# --points       指定點名和順序，默認使用全部點位
+# --plan         開啟發車前純規劃（默認）
+# --no-plan      關閉發車前純規劃
+# --plan-only    只做純規劃。多輪會額外驗證末點至首點的路段一次
+# --rviz / --no-rviz  控制 RViz，默認根據圖形環境自動選擇
+# --pcd / --yaml 兩個入口都能指定地圖文件名，默認 moving.pcd 及 moving.yaml
+# 多輪時從上一輪的末點前往首點，最後一輪結束時停在末點
+# 實車到點失敗或超時會結束任務，停止下發後續目標
+
+# 關閉導航容器及本輪 RViz
+bash scripts/start_waypoint_navigation.sh --stop
 
 
-----------------確認後執行多點導航----------------
+----------------自定義配置及結果----------------
 
-# 多點導航啓動
+# 默認配置位於 scripts/functions/config.env
+# NAV_WAYPOINT_RUN=          留空時列出地圖供選擇，填入場地建圖結果總目錄可固定地圖
+# NAV_WAYPOINT_PLAN=true     默認開啟純規劃
+# NAV_WAYPOINT_CYCLES=1      默認執行一輪
+# 命令行優先於自定義配置，配置保存在一份 Bash 環境文件中
 
-python3 "$NAV/scripts/run_waypoints.py" \
-  --map-dir "$MAPS" \
-  --nav-run "$NAV_RUN" \
-  --execute
+NAV_CONFIG=/自定義配置文件路徑 bash scripts/start_waypoint_recording.sh
+NAV_CONFIG=/自定義配置文件路徑 bash scripts/start_waypoint_navigation.sh
 
-# 中途取消時按 Ctrl+C，等待取消結果並確認底盤停穩
-# 規劃與導航各有一份 summary.json，終端會印出實際路徑
-# 測試結束後，如需關閉導航容器
-bash "$NAV/scripts/start_navigation.sh" --stop
+# 結果位於本輪 navigation/nav-YYYYMMDD-HHMMSSZ/routes/ 下
+# 純規劃和導航分別保存於獨立的 route-時間/summary.json
+# 多輪實車導航另存每輪的 cycle-000001.json、cycle-000002.json 等
+# 查看更多單獨操作步驟請閱讀 scripts/functions/tips.txt 第六節
