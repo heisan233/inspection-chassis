@@ -188,3 +188,75 @@ bash scripts/start_mapping.sh --offline \
 
 # 離線測試會依次完成建圖、定位及純路徑規劃
 # 結果保存在 ROG 的 inspection-chassis-data/navigation 下
+
+
+<===================================五.巡檢點位採集與多點導航===================================>
+
+----------------啟動一鍵採點----------------
+
+# 在 Jetson 本機桌面終端或 SSH 終端執行
+# RUN 換成目前場地的建圖結果總目錄
+NAV=/mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+RUN=/mnt/nvme2t/hei_san/results/jetson-test-20261224-034158Z
+MAPS="$RUN/mapping/maps"
+
+python3 "$NAV/scripts/record_waypoint.py" "$RUN"
+
+# 底盤停穩後，在採點終端按一次 Ctrl+C
+# 程式會保存本輪用空格暫存的所有點位，然後退出
+
+
+----------------保存後關閉採點用的導航容器----------------
+
+# 確認終端已顯示保存成功，點位文件位於地圖旁
+ls -lh "$MAPS/routes.yaml"
+
+# 採點退出後導航容器仍會運行
+# 每次採點完成後，先正常關閉這個容器，再重新啟動導航
+bash "$NAV/scripts/start_navigation.sh" --stop
+
+
+----------------使用同一份地圖重新啟動導航----------------
+
+# 以下都在 Jetson 宿主機的同一個終端執行
+source /opt/ros/humble/setup.bash
+set -a
+source /etc/ros/fastdds/ros2_fastdds.env
+set +a
+
+bash "$NAV/scripts/start_navigation.sh" "$RUN"
+
+# 等待 ICP 定位及 Nav2 就緒，再取得新一輪導航結果目錄
+NAV_RUN=$(docker inspect \
+  --format '{{ index .Config.Labels "inspection.navigation.output-dir" }}' \
+  inspection-navigation-nav)
+
+# 查看這份地圖保存的點位及順序
+python3 "$NAV/scripts/run_waypoints.py" --map-dir "$MAPS" --list
+
+
+----------------先做純路徑規劃----------------
+
+python3 "$NAV/scripts/run_waypoints.py" \
+  --map-dir "$MAPS" \
+  --nav-run "$NAV_RUN" \
+  --plan-only
+
+# 第一段從底盤當前位姿起算，後續按 routes.yaml 的點位順序規劃
+# 確認每一段都成功，再執行多點導航
+# 若只測部分點位，規劃和導航都加上相同的 --points 點名1 點名2
+
+
+----------------確認後執行多點導航----------------
+
+# 多點導航啓動
+
+python3 "$NAV/scripts/run_waypoints.py" \
+  --map-dir "$MAPS" \
+  --nav-run "$NAV_RUN" \
+  --execute
+
+# 中途取消時按 Ctrl+C，等待取消結果並確認底盤停穩
+# 規劃與導航各有一份 summary.json，終端會印出實際路徑
+# 測試結束後，如需關閉導航容器
+bash "$NAV/scripts/start_navigation.sh" --stop

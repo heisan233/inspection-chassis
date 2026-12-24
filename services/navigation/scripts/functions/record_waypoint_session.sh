@@ -14,7 +14,37 @@ bash "$SCRIPT_DIR/start_navigation.sh" "$run" --pcd "$pcd" --yaml "$map_yaml"
 
 name=$(managed_container navigation)
 output=$(output_dir "$name")
-control=(bash "$FUNCTIONS_DIR/teleop.sh" --navigation "$output")
+session=$(mktemp -d "$output/.waypoint-control.XXXXXX")
+exec 7>"$session/lease"
+flock -x 7
+control=(bash "$FUNCTIONS_DIR/teleop.sh" --navigation "$output" --waypoint-session "$session")
+terminal=
+
+finish_control() {
+  local status=$? attempt
+  trap - EXIT
+  exec 7>&-
+  for ((attempt=0; attempt<80; attempt++)); do
+    if [[ -z "$terminal" ]] || ! kill -0 "$terminal" 2>/dev/null; then
+      if [[ ! -e "$output/.teleop.lock" ]] || flock -n "$output/.teleop.lock" true; then
+        break
+      fi
+    fi
+    sleep 0.1
+  done
+  if ((attempt == 80)) || [[ -f "$session/status" && $(<"$session/status") == failed ]]; then
+    printf '键盘控制未确认正常退出，请在现场确认底盘停稳。\n' >&2
+    status=1
+  elif [[ -f "$session/status" ]]; then
+    printf '本轮键盘控制已退出。\n'
+  fi
+  rm -f -- "$session/lease" "$session/status"
+  rmdir -- "$session"
+  exit "$status"
+}
+trap finish_control EXIT
+# 当前终端的 Ctrl+C 由采点程序保存本轮点位，随后由此进程收尾控制端。
+trap ':' INT
 
 show_control_command() {
   printf '请在另一个底盘终端执行键盘控制：\n'
@@ -22,14 +52,20 @@ show_control_command() {
   printf '\n'
 }
 
-if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v gnome-terminal >/dev/null; then
-  # 让控制窗口的终端会话独立处理键盘输入和 Ctrl+C。
-  setsid gnome-terminal --wait --title='巡检点位采集 · 底盘键盘控制' -- \
-    "${control[@]}" </dev/null >"$output/logs/waypoint-teleop-terminal.log" 2>&1 &
+window=()
+if [[ -n ${DISPLAY:-} ]] && command -v xterm >/dev/null; then
+  window=(xterm +hold -T '巡检点位采集 · 底盘键盘控制' -e)
+elif [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v gnome-terminal >/dev/null; then
+  window=(gnome-terminal --wait --window --title='巡检点位采集 · 底盘键盘控制' --)
+fi
+if (( ${#window[@]} )); then
+  setsid "${window[@]}" "${control[@]}" 7>&- \
+    </dev/null >"$output/logs/waypoint-teleop-terminal.log" 2>&1 &
   terminal=$!
   sleep 0.5
   if ! kill -0 "$terminal" 2>/dev/null; then
     printf '控制窗口已退出，日志：%s/logs/waypoint-teleop-terminal.log\n' "$output" >&2
+    terminal=
     show_control_command
   else
     printf '已打开底盘键盘控制窗口。\n'
@@ -38,6 +74,6 @@ else
   show_control_command
 fi
 
-printf '采集完成后，在控制终端退出键盘控制，再回此终端按 Ctrl+C 保存。导航会保留供后续规划。\n'
-exec python3 "$SCRIPT_DIR/record_waypoint.py" --map-dir "$run/mapping/maps" \
-  --pcd "$pcd" --yaml "$map_yaml" --tf-max-age "$tf_max_age" --wait-timeout "$wait_timeout" "$@"
+printf '采集完成并停稳后，在此终端按 Ctrl+C 保存点位并退出键盘控制。随后请正常停止导航容器。\n'
+python3 "$SCRIPT_DIR/record_waypoint.py" --map-dir "$run/mapping/maps" \
+  --pcd "$pcd" --yaml "$map_yaml" --tf-max-age "$tf_max_age" --wait-timeout "$wait_timeout" "$@" 7>&-
