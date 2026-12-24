@@ -1,0 +1,190 @@
+# 底盤建圖與導航便捷腳本使用流程
+# 支持底盤本機終端及 SSH 操作
+# 宿主機和容器統一使用 ROS_DOMAIN_ID=30、ROS_LOCALHOST_ONLY=0
+# 目前使用原有導航配置和已驗證的 ARM64 執行映像
+
+# 進入導航項目目錄
+cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+
+<=======================================一.建圖=======================================>
+
+----------------默認啟動建圖----------------
+
+bash scripts/start_mapping.sh
+
+# 默認自動完成以下操作
+# 1. 創建結果目錄及建圖容器
+# 2. 啟動 MID360s 雷達和 FAST-LIO
+# 3. 本地桌面自動開啟 RViz，SSH 無圖形界面時跳過
+# 4. 自動打開鍵盤控制
+# 5. Ctrl+C 退出鍵盤控制後自動保存地圖、轉檔及關閉容器
+# 6. 默認不進行錄包
+
+
+----------------建圖完整參數啟動方式----------------
+
+bash scripts/start_mapping.sh \
+  --no-record \
+  --output-dir /mnt/nvme2t/hei_san/results \
+  --rviz \
+  --auto-save \
+  --resolution 0.05 \
+  --z-min -1.2 \
+  --z-max -0.08 \
+  --padding 1.0 \
+  --occupied-radius 0 \
+  --speed 0.10 \
+  --turn 0.20
+
+# 相關參數說明
+# --record / --no-record           是否錄包
+# --output-dir                    結果保存的父目錄
+# --rviz / --no-rviz               是否啟動 RViz
+# --auto-save / --no-auto-save     是否自動存圖及結束建圖
+# --resolution                    二維地圖解析度，單位 m/格
+# --z-min                          PCD 轉二維地圖的最低保留高度
+# --z-max                          PCD 轉二維地圖的最高保留高度
+# --padding                        地圖邊緣預留距離，單位 m
+# --occupied-radius                障礙點額外外擴的格數
+# --speed                          初始鍵盤控制線速度，單位 m/s
+# --turn                           初始鍵盤控制角速度，單位 rad/s
+
+
+----------------完成建圖並保存----------------
+
+# 手動控制底盤完成建圖，停止底盤
+# 在鍵盤控制所在終端按 Ctrl+C 退出
+# 腳本會自動停止錄包、保存 PCD、轉換二維地圖並退出
+# 記下終端輸出的本輪建圖結果目錄，導航時需要使用
+
+# 地圖默認保存至
+# /mnt/nvme2t/hei_san/results/jetson-test-YYYYMMDD-HHMMSSZ/mapping/maps/
+
+# 生成的地圖文件
+# moving.pcd
+# moving.pgm
+# moving.yaml
+
+
+----------------建圖其他可選操作----------------
+
+# 查看全部可用參數
+bash scripts/start_mapping.sh --help
+
+
+<=======================================二.導航=======================================>
+
+----------------默認啟動導航----------------
+
+# 選擇之前建圖生成的結果目錄
+# 注意替換為自己需要使用的地圖
+
+bash scripts/start_navigation.sh \
+  /mnt/nvme2t/hei_san/results/jetson-test-20261223-024519Z
+
+# 腳本自動完成以下操作
+# 1. 檢查 PCD、PGM、YAML 地圖文件
+# 2. 創建導航容器並掛載地圖
+# 3. 啟動雷達、FAST-LIO、Open3D ICP 定位及 Nav2
+# 4. 等待 Nav2 生命周期管理器及定位就緒
+# 5. 本地桌面自動開啟導航 RViz
+# 6. SSH 無圖形界面時自動跳過 RViz
+
+
+----------------導航完整參數啟動方式----------------
+
+bash scripts/start_navigation.sh \
+  /mnt/nvme2t/hei_san/results/jetson-test-20261223-024519Z \
+  --pcd moving.pcd \
+  --yaml moving.yaml \
+  --rviz
+
+# 相關參數說明
+# --pcd       ICP 定位所使用的三維點雲地圖
+# --yaml      Nav2 所使用的二維地圖配置文件
+# --rviz      開啟 RViz
+# --no-rviz   關閉 RViz
+# --no-wait   跳過導航就緒等待，自行檢查相關節點
+
+
+----------------發布導航目標----------------
+
+# 確認 ICP 定位及 Nav2 狀態正常後
+# 在 RViz 中通過 Nav2 Goal 選擇目標點及朝向
+# 確認現場安全後發布導航目標
+
+
+----------------結束導航----------------
+
+# 確認導航完成或已取消任務，底盤停穩
+
+bash scripts/start_navigation.sh --stop
+
+# 導航容器為後臺運行
+# 使用 --stop 結束導航容器及本輪 RViz
+
+
+----------------導航其他可選操作----------------
+
+# 重新打開正在運行的導航 RViz
+bash scripts/start_navigation.sh --rviz-only
+# 查看全部可用參數
+bash scripts/start_navigation.sh --help
+
+
+<===================================三.配置及結果位置===================================>
+
+# 腳本的默認配置文件
+scripts/functions/config.env
+
+# 所有實車結果默認保存至
+/mnt/nvme2t/hei_san/results/
+
+# 每次建圖創建一個時間命名的總目錄
+# 同一份地圖的多次導航結果保存在對應 navigation 子目錄下
+
+jetson-test-YYYYMMDD-HHMMSSZ/
+├── run-info.json
+├── mapping/
+│   ├── maps/
+│   │   ├── moving.pcd
+│   │   ├── moving.pgm
+│   │   └── moving.yaml
+│   ├── bag/                  # 開啟錄包時生成
+│   ├── config/
+│   └── logs/
+└── navigation/
+    └── nav-YYYYMMDD-HHMMSSZ/
+        ├── config/
+        └── logs/
+
+# 主要導航日誌
+# navigation-stack.log      完整導航啟動及運行日誌
+# navigation-ready.log      Nav2 就緒狀態
+# localization-ready.log    ICP 定位信心
+
+# 查看目前正在運行的容器
+docker ps
+
+
+<===================================四.個人PC離線測試 底盤不使用===================================>
+
+# 在 ROG 的 services/navigation 目錄下執行
+# 確認 QEMU ARM64 已經正常註冊
+cat /proc/sys/fs/binfmt_misc/qemu-aarch64
+# 如果规则不存在
+docker run --privileged --rm --network none --pull never --platform linux/amd64 \
+  docker.m.daocloud.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 \
+  --install arm64
+
+# 進行測試
+cd /home/heisan/vscode_project/inspection-chassis/services/navigation
+
+bash scripts/start_mapping.sh --offline \
+  --bag /home/heisan/vscode_project/inspection-chassis-data/navigation/stationary-20261211T073025Z.oaZTi7/bag \
+  --mapping-rate 0.5 \
+  --localization-rate 0.5 \
+  --occupied-radius 0
+
+# 離線測試會依次完成建圖、定位及純路徑規劃
+# 結果保存在 ROG 的 inspection-chassis-data/navigation 下

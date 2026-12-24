@@ -1,0 +1,365 @@
+# 底盤建圖與導航分功能腳本使用流程
+# 支持底盤本機終端及 SSH 操作
+# 實車統一使用 ROS_DOMAIN_ID=30、ROS_LOCALHOST_ONLY=0
+# 使用原有導航配置及已驗證的 ARM64 執行映像
+
+# 每個新開啟的底盤終端先進入導航項目目錄
+cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+
+
+<=======================================一.建圖=======================================>
+
+----------------終端1 啟動建圖容器----------------
+
+bash scripts/functions/start_mapping.sh
+
+# 完整參數啟動方式
+bash scripts/functions/start_mapping.sh \
+  --output-dir /mnt/nvme2t/hei_san/results
+
+# --output-dir   建圖結果保存的父目錄
+# --no-wait      跳過建圖就緒等待，默認不啟用
+# --help         查看使用說明
+
+# 記下終端輸出的本輪結果目錄，後續用於導航
+
+
+----------------終端2 啟動建圖 RViz----------------
+
+bash scripts/functions/start_rviz.sh mapping
+
+# mapping       加載 FAST-LIO 建圖 RViz 配置
+# navigation    加載導航 RViz 配置
+# --help        查看使用說明
+
+# 使用底盤本機圖形化終端啟動
+# SSH 無圖形界面時可以跳過
+
+
+----------------終端1 開始錄包（可選）----------------
+
+# 默認前臺錄包
+bash scripts/functions/record_bag.sh
+
+# 或選擇後臺錄包
+bash scripts/functions/record_bag.sh --background
+
+# 等待全部話題訂閱成功後返回終端
+# 此時可以繼續使用終端1控制底盤
+
+# 默認錄製以下兩個話題
+# /livox/lidar
+# /livox/imu
+
+# 如需額外錄製其他話題
+bash scripts/functions/record_bag.sh --background \
+  /odom_lio /tf /tf_static
+
+# --background    後臺錄包
+# --stop          停止錄包
+# --help          查看使用說明
+
+----------------終端1 手動控制底盤----------------
+
+bash scripts/functions/teleop.sh \
+  --speed 0.10 \
+  --turn 0.20
+
+# 鍵盤控制方式
+# i          前進
+# ,          後退
+# j / l      左轉 / 右轉
+# k          停止
+# q / z      增加 / 降低線速度和角速度
+# w / x      增加 / 降低線速度
+# e / c      增加 / 降低角速度
+
+# 完成建圖後先停止底盤，再按 Ctrl+C 退出鍵盤控制
+
+
+----------------終端1 停止錄包----------------
+
+# 如果使用了後臺錄包
+bash scripts/functions/record_bag.sh --stop
+
+# 如果使用前臺錄包，則在錄包終端按 Ctrl+C
+# 等待錄包正常保存及生成 metadata.yaml
+# 未開啟錄包時可跳過此步驟
+
+
+----------------終端1 保存地圖及轉換二維地圖----------------
+
+bash scripts/functions/save_map.sh \
+  --resolution 0.05 \
+  --z-min -1.2 \
+  --z-max -0.08 \
+  --padding 1.0 \
+  --occupied-radius 0
+
+# 以上均為默認值
+
+# --resolution       二維地圖解析度，單位 m/格
+# --z-min            PCD 轉檔的最低保留高度，單位 m
+# --z-max            PCD 轉檔的最高保留高度，單位 m
+# --padding          地圖邊緣預留距離，單位 m
+# --occupied-radius  障礙點額外外擴格數
+# --convert-only     使用已保存的 PCD 重新轉檔
+# --help             查看使用說明
+
+# 如果需要使用已保存的 PCD 重新轉換二維地圖
+bash scripts/functions/save_map.sh \
+  --convert-only \
+  --resolution 0.05 \
+  --z-min -1.2 \
+  --z-max -0.08 \
+  --padding 1.0 \
+  --occupied-radius 0
+
+# 多次保存或重新轉換時，原有地圖會保存至 maps/archive/
+# 保存及轉換期間需要保持建圖容器運行
+
+
+----------------終端1 結束建圖----------------
+
+# 確認鍵盤控制和錄包已經結束，三份地圖已正常生成
+
+bash scripts/functions/stop.sh mapping
+
+# 關閉建圖容器及相關節點
+# 終端2中的 RViz 可以通過 Ctrl+C 或關閉窗口退出
+
+
+
+<=======================================二.導航=======================================>
+
+----------------終端1 啟動導航容器----------------
+
+# 選擇需要使用的建圖結果總目錄
+# 注意替換為實際生成的目錄名稱
+
+bash scripts/functions/start_navigation.sh \
+  /mnt/nvme2t/hei_san/results/jetson-test-20261223-112023Z \
+  --pcd moving.pcd \
+  --yaml moving.yaml
+
+# 自動啟動雷達、FAST-LIO、Open3D ICP 定位及 Nav2
+# 默認等待定位話題及 Nav2 生命周期節點就緒
+
+# 也可以直接指定其他地圖目錄
+bash scripts/functions/start_navigation.sh \
+  --map-dir /mnt/nvme2t/hei_san/results/jetson-test-20261223-112023Z/mapping/maps \
+  --pcd moving.pcd \
+  --yaml moving.yaml
+
+# 以上兩種方式選擇其中一種即可
+
+# --map-dir    直接指定包含地圖文件的目錄
+# --pcd        ICP 定位使用的 PCD 文件，默認 moving.pcd
+# --yaml       Nav2 使用的地圖配置文件，默認 moving.yaml
+# --no-wait    跳過導航就緒等待，默認不啟用
+# --help       查看使用說明
+
+# PGM 文件由 YAML 中的 image 字段指定
+# 導航速度和行為樹使用原有導航配置
+
+
+----------------終端2 啟動導航 RViz----------------
+
+bash scripts/functions/start_rviz.sh navigation
+
+# 加載導航 RViz 配置
+# 查看點雲、二維地圖、當前位置及規劃路徑
+
+# 確認定位正常、底盤周圍安全後
+# 使用 Nav2 Goal 發布導航目標及朝向
+
+
+----------------終端1 結束導航----------------
+
+# 確認導航完成或已取消任務，底盤停穩
+
+bash scripts/functions/stop.sh navigation
+
+# mapping       結束建圖容器
+# navigation    請求取消導航任務並結束導航容器
+# --help        查看使用說明
+
+# 終端2中的 RViz 通過 Ctrl+C 或關閉窗口退出
+
+
+
+<===================================三.結果文件管理===================================>
+
+# 實車結果默認保存位置
+/mnt/nvme2t/hei_san/results/
+
+# 每次建圖創建一個以 UTC 時間命名的結果總目錄
+
+jetson-test-YYYYMMDD-HHMMSSZ/
+├── run-info.json
+├── mapping/
+│   ├── maps/
+│   │   ├── moving.pcd
+│   │   ├── moving.pgm
+│   │   ├── moving.yaml
+│   │   └── archive/
+│   ├── bag/
+│   ├── bag-YYYYMMDD-HHMMSSZ/
+│   ├── config/
+│   ├── logs/
+│   ├── map-summary.json
+│   └── stop-summary.json
+└── navigation/
+    └── nav-YYYYMMDD-HHMMSSZ/
+        ├── run-info.json
+        ├── config/
+        ├── logs/
+        └── stop-summary.json
+
+# 主要結果及日誌文件說明
+
+# moving.pcd                三維點雲地圖
+# moving.pgm                二維地圖
+# moving.yaml               二維地圖配置
+# map-summary.json          存圖及轉檔結果
+# run-info.json             本輪鏡像、Git版本及運行配置
+# stop-summary.json         容器退出結果
+
+# mapping-stack.log         雷達及 FAST-LIO 運行日誌
+# mapping-ready.log         建圖就緒檢查日誌
+# map-save-時間.log         保存及轉換地圖日誌
+# bag.log                   後臺錄包日誌
+# navigation-stack.log      完整導航運行日誌
+# navigation-ready.log      Nav2 就緒檢查日誌
+# localization-ready.log    ICP 定位信心信息
+# navigation-cancel.log      導航取消請求日誌
+
+# 若使用 --map-dir 單獨指定地圖目錄
+# 導航會在結果根目錄下創建 jetson-nav-YYYYMMDD-HHMMSSZ/
+
+
+
+<===============================四.共用腳本及默認配置================================>
+
+# scripts/functions/common.sh
+# 各功能腳本共用的容器管理、ROS 環境初始化、
+# 路徑處理、就緒檢查及日誌管理函數
+
+# scripts/functions/config.env
+# 各功能腳本共用的默認參數配置文件
+
+# 查看當前配置
+cat scripts/functions/config.env
+
+
+----------------容器相關默認配置----------------
+
+NAV_IMAGE=inspection-navigation-arm64:jetson-70c3835
+NAV_RESULTS_ROOT=/mnt/nvme2t/hei_san/results
+NAV_MAPPING_CONTAINER=inspection-navigation-mapping
+NAV_NAVIGATION_CONTAINER=inspection-navigation-nav
+NAV_CPUS=3
+NAV_MEMORY=5g
+
+# NAV_CPUS 和 NAV_MEMORY 為容器資源限制
+
+
+----------------ROS 通信相關默認配置----------------
+
+NAV_DDS_DIR=/etc/ros/fastdds
+NAV_DDS_ENV=/etc/ros/fastdds/ros2_fastdds.env
+NAV_HOST_ROS_SETUP=/opt/ros/humble/setup.bash
+
+# 查看宿主機與容器共用的 ROS 通信參數
+cat /etc/ros/fastdds/ros2_fastdds.env
+
+
+----------------建圖及鍵盤控制默認配置----------------
+
+NAV_MAP_RESOLUTION=0.05
+NAV_MAP_Z_MIN=-1.2
+NAV_MAP_Z_MAX=-0.08
+NAV_MAP_PADDING=1.0
+NAV_MAP_OCCUPIED_RADIUS=0
+
+NAV_TELEOP_SPEED=0.10
+NAV_TELEOP_TURN=0.20
+
+
+----------------等待時間默認配置（單位 s）----------------
+
+NAV_MAP_SAVE_TIMEOUT=60
+NAV_MAPPING_READY_TIMEOUT=60
+NAV_NAVIGATION_READY_TIMEOUT=180
+NAV_LIFECYCLE_QUERY_TIMEOUT=30
+NAV_LOCALIZATION_QUERY_TIMEOUT=15
+NAV_STOP_TIMEOUT=30
+NAV_RECORD_READY_TIMEOUT=25
+NAV_RECORD_STOP_TIMEOUT=30
+
+
+----------------主腳本自動操作默認配置----------------
+
+NAV_RECORD_BAG=false
+NAV_AUTO_SAVE=true
+NAV_RVIZ_MODE=auto
+
+# 以上三項用於 scripts/ 下的兩個便捷主腳本
+
+
+----------------ROG 離線測試默認配置----------------
+
+NAV_OFFLINE_IMAGE=inspection-navigation-arm64:dev
+NAV_OFFLINE_INSTALL=/home/heisan/vscode_project/inspection-chassis/services/navigation/ws_nav/build/arm64/install
+NAV_OFFLINE_RESULTS_ROOT=/home/heisan/vscode_project/inspection-chassis-data/navigation
+NAV_OFFLINE_MAPPING_RATE=0.35
+NAV_OFFLINE_LOCALIZATION_RATE=0.30
+NAV_OFFLINE_OCCUPIED_RADIUS=0
+
+# 以上為目前使用環境中各變量對應的默認值
+# 可以通過修改 config.env 或指定 NAV_CONFIG 自定義配置文件
+
+# 使用自定義配置的方式
+NAV_CONFIG=/自定義配置文件路徑 bash scripts/functions/start_mapping.sh
+
+
+
+<===============================五.ROG 離線錄包測試================================>
+
+# 以下在 ROG 個人電腦終端內執行
+
+cd /home/heisan/vscode_project/inspection-chassis/services/navigation
+
+# 確認 ARM64 架構模擬規則已經註冊
+cat /proc/sys/fs/binfmt_misc/qemu-aarch64
+
+# 默認參數啟動完整離線測試
+bash scripts/functions/run_offline.sh \
+  --bag /home/heisan/vscode_project/inspection-chassis-data/navigation/stationary-20261211T073025Z.oaZTi7/bag \
+  --mapping-rate 0.35 \
+  --localization-rate 0.30 \
+  --occupied-radius 0 \
+  --output-dir /home/heisan/vscode_project/inspection-chassis-data/navigation
+
+# --bag                 錄包目錄，必須指定
+# --mapping-rate        建圖時錄包回放倍率，默認 0.35
+# --localization-rate   定位時錄包回放倍率，默認 0.30
+# --occupied-radius     障礙點額外外擴格數，默認 0
+# --output-dir          離線結果保存的父目錄
+# --nav2-map            指定其他配套二維地圖的 YAML
+# --help                查看使用說明
+
+# 默認使用本輪錄包建圖生成的 PCD 及二維地圖
+# 自動執行建圖、地圖轉換、ICP 定位及純路徑規劃
+
+# 結果保存位置
+/home/heisan/vscode_project/inspection-chassis-data/navigation/rog-offline-YYYYMMDD-HHMMSSZ/
+
+# 主要結果文件
+# maps/stationary.pcd
+# maps/stationary.pgm
+# maps/stationary.yaml
+# mapping-summary.json
+# localization-summary.json
+# run-info.json
+# console.log
