@@ -5,13 +5,14 @@ usage() {
   cat <<'HELP'
 用法：bash scripts/start_waypoint_navigation.sh [建图结果总目录] [选项]
   --cycles N             实车总轮数（默认 1，0 持续至取消或失败）
-  --points 名称 ...      按指定顺序巡检，省略则使用 routes.yaml 顺序
+  --routes 文件          默认读取地图目录的 routes.yaml，可指定相对地图目录的文件名或绝对路径
+  --points 名称 ...      按指定顺序巡检，省略则使用点位文件顺序
   --plan / --no-plan     发车前是否逐段预规划（默认开启）
   --plan-only            只规划，不发送导航目标
   --rviz / --no-rviz     是否启用 RViz（默认按图形环境选择）
   --pcd 文件 --yaml 文件 指定配套地图文件名（默认 moving.pcd、moving.yaml）
   --stop                 停止当前自管导航容器和 RViz
-未指定地图时读取 NAV_WAYPOINT_RUN，配置留空则列出带点位的地图。
+未指定地图时读取 NAV_WAYPOINT_RUN，配置留空则与采点使用相同的地图编号，缺少点位文件的地图会标注为不可选。
 每次启动都重新建立导航容器。实车导航需现场确认一次，任务结束保留导航及 RViz。
 HELP
 }
@@ -25,10 +26,14 @@ cycles=$NAV_WAYPOINT_CYCLES
 plan=$NAV_WAYPOINT_PLAN
 plan_only=false
 points=()
+routes=routes.yaml
 while (( $# )); do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     --cycles) [[ $# -ge 2 ]] || fail '--cycles 需要总轮数。'; cycles=$2; shift 2 ;;
+    --routes)
+      [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || fail '--routes 需要点位文件。'
+      routes=$2; shift 2 ;;
     --points)
       shift
       [[ $# -gt 0 && "$1" != -* ]] || fail '--points 需要至少一个点名。'
@@ -44,11 +49,13 @@ done
 [[ "$plan" == true || "$plan" == false ]] || fail 'NAV_WAYPOINT_PLAN 应为 true 或 false。'
 if [[ "$plan_only" == true ]]; then plan=true; fi
 
-choose_waypoint_map navigation
-runner=(python3 "$FUNCTIONS_DIR/run_waypoints.py" --map-dir "$maps" --cycles "$cycles")
+choose_waypoint_map navigation "$routes"
+printf '本轮点位文件：%s\n' "$route_file"
+runner=(python3 "$FUNCTIONS_DIR/run_waypoints.py" --map-dir "$maps" --cycles "$cycles"
+        --routes "$route_file" --pcd "$pcd" --yaml "$map_yaml")
 if (( ${#points[@]} )); then runner+=(--points "${points[@]}"); fi
 # 先核对地图、点位及可选顺序；无效路线不能触发当前实例重启。
-route_digest=$(sha256sum < "$maps/routes.yaml")
+route_digest=$(sha256sum < "$route_file")
 "${runner[@]}" --list
 load_host_ros
 if container_exists "$NAV_NAVIGATION_CONTAINER"; then
@@ -67,6 +74,7 @@ output=$(output_dir "$(managed_container navigation)")
 runner+=(--nav-run "$output")
 printf '本轮结束后保留导航和 RViz。需要关闭时执行 bash scripts/start_waypoint_navigation.sh --stop\n'
 if [[ "$plan" == true ]]; then
+  [[ $(sha256sum < "$route_file") == "$route_digest" ]] || fail '点位发生变化，请重新核对路线。'
   "${runner[@]}" --plan-only
   if [[ "$plan_only" == true ]]; then exit 0; fi
 else
@@ -85,6 +93,6 @@ if ! read -r -p '确认现场安全、底盘控制权空闲后，输入 START �
   exit 0
 fi
 [[ "$(output_dir "$(managed_container navigation)")" == "$output" ]] || fail '导航实例有变，请重新启动。'
-[[ $(sha256sum < "$maps/routes.yaml") == "$route_digest" ]] || fail '点位发生变化，请重新核对路线。'
+[[ $(sha256sum < "$route_file") == "$route_digest" ]] || fail '点位发生变化，请重新核对路线。'
 python3 "$FUNCTIONS_DIR/check_navigation_idle.py"
 exec "${runner[@]}" --execute

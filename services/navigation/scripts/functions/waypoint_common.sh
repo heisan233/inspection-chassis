@@ -22,8 +22,18 @@ parse_waypoint_option() {
 }
 explicit_run=
 
+# 相对点位文件名以所选地图目录为基准，绝对路径允许复用单独保存的路线。
+waypoint_route_path() {
+  if [[ "$2" == /* ]]; then
+    printf '%s\n' "$2"
+  else
+    printf '%s/%s\n' "$1" "$2"
+  fi
+}
+
 choose_waypoint_map() {
-  local mode=$1 index answer path
+  local mode=$1 index answer path label
+  local route_name=${2:-routes.yaml}
   local candidates=()
   check_rviz_mode "$rviz_mode"
   rviz_options=()
@@ -34,25 +44,46 @@ choose_waypoint_map() {
   if [[ -z "$run" ]]; then
     for path in "$NAV_RESULTS_ROOT"/*/mapping/maps; do
       [[ -d "$path" ]] || continue
-      if [[ "$mode" == navigation && ! -s "$path/routes.yaml" ]]; then continue; fi
       if validate_maps "$path" "$pcd" "$map_yaml" 2>/dev/null; then
         candidates+=("${path%/mapping/maps}")
       fi
     done
-    (( ${#candidates[@]} )) || fail "未找到可用地图，请检查 $NAV_RESULTS_ROOT 和点位文件。"
+    (( ${#candidates[@]} )) || fail "未找到可用地图，请检查 $NAV_RESULTS_ROOT。"
     printf '请选择建图结果目录：\n'
+    # 地图是否已采点只影响可用性，不能改变两个入口的编号。
+    local available=()
     for index in "${!candidates[@]}"; do
-      printf '  %d) %s\n' "$((index + 1))" "${candidates[index]}"
+      label=
+      path=$(waypoint_route_path "${candidates[index]}/mapping/maps" "$route_name")
+      if [[ "$mode" == navigation && ( ! -f "$path" || ! -s "$path" || ! -r "$path" ) ]]; then
+        label="（点位文件缺失、为空或不可读，无法导航）"
+      else
+        available[index]=true
+      fi
+      printf '  %d) %s%s\n' "$((index + 1))" "${candidates[index]}" "$label"
     done
-    read -r -p '请输入地图编号：' answer || fail '未选择地图。'
-    [[ "$answer" =~ ^[1-9][0-9]{0,7}$ ]] && (( answer <= ${#candidates[@]} )) ||
-      fail '地图编号无效。'
-    run=${candidates[answer - 1]}
+    (( ${#available[@]} )) || fail "没有可导航的地图，请先采点或用 --routes 指定点位文件。"
+    while true; do
+      read -r -p '请输入地图编号：' answer || fail '未选择地图。'
+      if [[ ! "$answer" =~ ^[1-9][0-9]{0,7}$ ]] || (( answer > ${#candidates[@]} )); then
+        printf '地图编号无效，请重新选择。\n' >&2
+      elif [[ -z ${available[answer - 1]:-} ]]; then
+        printf '该地图没有可用的点位文件，请重新选择。\n' >&2
+      else
+        run=${candidates[answer - 1]}
+        break
+      fi
+    done
   fi
   [[ -d "$run/mapping/maps" ]] || fail "找不到地图目录：$run/mapping/maps"
   run=$(cd -- "$run" && pwd -P)
   maps="$run/mapping/maps"
   validate_maps "$maps" "$pcd" "$map_yaml"
+  if [[ "$mode" == navigation ]]; then
+    route_file=$(waypoint_route_path "$maps" "$route_name")
+    [[ -f "$route_file" && -s "$route_file" && -r "$route_file" ]] ||
+      fail "点位文件缺失、为空或不可读：$route_file"
+  fi
   printf '本轮地图：%s\n' "$maps"
   if container_running inspection-navigation; then
     fail '整机巡检导航正在运行，请先协调使用。'

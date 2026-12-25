@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按 routes.yaml 的顺序规划或逐点执行 Nav2 导航。"""
+"""按点位文件的顺序规划或逐点执行 Nav2 导航。"""
 
 import argparse
 from contextlib import nullcontext
@@ -23,6 +23,7 @@ from record_waypoint import (
     current_pose,
     exclusive_lock,
     load_routes,
+    map_metadata,
     parse_with_ros,
     positive_seconds,
     ros_node,
@@ -311,7 +312,7 @@ def run(root, route, points, args, ros_args):
             "mode": "navigation" if args.execute else "planning",
             "state": "running",
             "started_at_utc": start_time.isoformat(timespec="seconds"),
-            "route_file": str(root / ROUTES_FILE),
+            "route_file": str(args.routes),
             "selection": [point["name"] for point in points],
             "map": metadata,
             "points": [],
@@ -334,7 +335,10 @@ def run(root, route, points, args, ros_args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--map-dir", required=True, type=Path, help="包含 routes.yaml 和配套地图文件的目录")
+    parser.add_argument("--map-dir", required=True, type=Path, help="配套地图文件所在目录")
+    parser.add_argument("--routes", type=Path, default=Path(ROUTES_FILE), help="点位文件，默认使用地图目录下的 routes.yaml")
+    parser.add_argument("--pcd", help="与 --yaml 一起指定要核对的点云文件")
+    parser.add_argument("--yaml", help="与 --pcd 一起指定要核对的二维地图配置")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list", action="store_true", help="只校验并列出保存的点位")
     mode.add_argument("--plan-only", action="store_true", help="仅逐段计算路径（默认）")
@@ -352,7 +356,11 @@ def main():
     args.timeout = args.timeout or (300.0 if args.execute else 30.0)
     try:
         root = args.map_dir.resolve()
-        route = load_routes(root)
+        args.routes = (root / args.routes).resolve()
+        if bool(args.pcd) != bool(args.yaml):
+            parser.error("--pcd 与 --yaml 须一起使用")
+        expected_map = map_metadata(root, args.pcd, args.yaml) if args.pcd else None
+        route = load_routes(root, expected_map, path=args.routes)
         points = select_points(route, args.points)
         if args.list:
             for point in points:

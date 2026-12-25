@@ -105,8 +105,9 @@ def validate_name(name):
         raise ValueError("点位名称须由 1 至 80 个英文字母、数字、下划线或连字符组成")
 
 
-def load_routes(root, expected_map=None):
-    path = root / ROUTES_FILE
+def load_routes(root, expected_map=None, *, path=None):
+    if path is None:
+        path = root / ROUTES_FILE
     route = yaml_data(path)
     metadata = route.get("map")
     if not isinstance(metadata, dict):

@@ -454,7 +454,9 @@ python3 "$NAV/scripts/functions/record_waypoint.py" --map-dir "$MAPS" --name poi
 
 # run_waypoints.py 默認純規劃，只有 --execute 會發布實車目標
 # --cycles       實車總輪數，默認 1，0 持續到取消或失敗
-# --points       指定點名和順序，省略時使用 routes.yaml 中的順序
+# --routes       默認讀取地圖目錄下的 routes.yaml，可指定相對地圖目錄的文件名或絕對路徑
+# --pcd / --yaml 可成對指定配套地圖文件，核對點位文件與地圖是否匹配
+# --points       指定點名和順序，省略時按所選點位文件的順序執行
 # --output-dir   覆蓋路線結果父目錄，默認為本輪導航或地圖父目錄下的 routes/
 # --ready-timeout  ROS 就緒及 Action 接收目標的等待時間，默認 20 秒
 # --timeout      每一段的超時秒數，純規劃默認 30，實車默認 300
