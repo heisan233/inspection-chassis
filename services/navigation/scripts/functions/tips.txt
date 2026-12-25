@@ -3,8 +3,9 @@
 # 實車統一使用 ROS_DOMAIN_ID=30、ROS_LOCALHOST_ONLY=0
 # 使用原有導航配置及已驗證的 ARM64 執行映像
 
-# 每個新開啟的底盤終端先進入導航項目目錄
-cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+# 每個新終端從倉庫根目錄執行一次，已在 services/navigation 時跳過 cd
+cd services/navigation
+# 以下相對路徑從這裡起算，ws_nav/result 是本導航工作區的結果目錄。
 
 
 <=======================================一.建圖=======================================>
@@ -15,7 +16,7 @@ bash scripts/functions/start_mapping.sh
 
 # 完整參數啟動方式
 bash scripts/functions/start_mapping.sh \
-  --output-dir /mnt/nvme2t/hei_san/results
+  --output-dir "ws_nav/result"
 
 # --output-dir   建圖結果保存的父目錄
 # --no-wait      跳過建圖就緒等待，默認不啟用
@@ -138,7 +139,7 @@ bash scripts/functions/stop.sh mapping
 # 注意替換為實際生成的目錄名稱
 
 bash scripts/functions/start_navigation.sh \
-  /mnt/nvme2t/hei_san/results/jetson-test-20261223-112023Z \
+  "ws_nav/result/jetson-test-20261223-112023Z" \
   --pcd moving.pcd \
   --yaml moving.yaml
 
@@ -147,7 +148,7 @@ bash scripts/functions/start_navigation.sh \
 
 # 也可以直接指定其他地圖目錄
 bash scripts/functions/start_navigation.sh \
-  --map-dir /mnt/nvme2t/hei_san/results/jetson-test-20261223-112023Z/mapping/maps \
+  --map-dir "ws_nav/result/jetson-test-20261223-112023Z/mapping/maps" \
   --pcd moving.pcd \
   --yaml moving.yaml
 
@@ -191,7 +192,7 @@ bash scripts/functions/stop.sh navigation
 <===================================三.結果文件管理===================================>
 
 # 實車結果默認保存位置
-/mnt/nvme2t/hei_san/results/
+# ws_nav/result/
 
 # 每次建圖創建一個以 UTC 時間命名的結果總目錄
 
@@ -255,7 +256,7 @@ cat scripts/functions/config.env
 ----------------容器相關默認配置----------------
 
 NAV_IMAGE=inspection-navigation-arm64:jetson-70c3835
-NAV_RESULTS_ROOT=/mnt/nvme2t/hei_san/results
+NAV_RESULTS_ROOT=services/navigation/ws_nav/result
 NAV_MAPPING_CONTAINER=inspection-navigation-mapping
 NAV_NAVIGATION_CONTAINER=inspection-navigation-nav
 NAV_CPUS=3
@@ -304,23 +305,24 @@ NAV_RECORD_BAG=false
 NAV_AUTO_SAVE=true
 NAV_RVIZ_MODE=auto
 
-# 以上三項用於 scripts/ 下的兩個便捷主腳本
+# 以上為建圖和導航便捷入口的配置
 
 
 ----------------ROG 離線測試默認配置----------------
 
 NAV_OFFLINE_IMAGE=inspection-navigation-arm64:dev
-NAV_OFFLINE_INSTALL=/home/heisan/vscode_project/inspection-chassis/services/navigation/ws_nav/build/arm64/install
-NAV_OFFLINE_RESULTS_ROOT=/home/heisan/vscode_project/inspection-chassis-data/navigation
+NAV_OFFLINE_INSTALL=services/navigation/ws_nav/build/arm64/install
+NAV_OFFLINE_RESULTS_ROOT=$NAV_RESULTS_ROOT
 NAV_OFFLINE_MAPPING_RATE=0.35
 NAV_OFFLINE_LOCALIZATION_RATE=0.30
 NAV_OFFLINE_OCCUPIED_RADIUS=0
 
-# 以上為目前使用環境中各變量對應的默認值
+# 以上為默認值。NAV_CONFIG 內的相對目錄以倉庫根目錄為基準，命令行路徑從當前目錄起算。
 # 可以通過修改 config.env 或指定 NAV_CONFIG 自定義配置文件
 
 # 使用自定義配置的方式
-NAV_CONFIG=/自定義配置文件路徑 bash scripts/functions/start_mapping.sh
+# 若需沿用舊結果，在 ./local.env 填入 NAV_RESULTS_ROOT=../results，錄包輸入可另行指定。
+NAV_CONFIG=./local.env bash scripts/functions/start_mapping.sh
 
 
 
@@ -328,18 +330,21 @@ NAV_CONFIG=/自定義配置文件路徑 bash scripts/functions/start_mapping.sh
 
 # 以下在 ROG 個人電腦終端內執行
 
-cd /home/heisan/vscode_project/inspection-chassis/services/navigation
+# 每個新終端從倉庫根目錄執行一次，已在 services/navigation 時跳過 cd
+cd services/navigation
 
 # 確認 ARM64 架構模擬規則已經註冊
 cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 
 # 默認參數啟動完整離線測試
+# BAG 是輸入錄包，可保留在倉庫外。請替換為現有錄包目錄。
+BAG="../../../inspection-chassis-data/navigation/stationary-20261211T073025Z.oaZTi7/bag"
 bash scripts/functions/run_offline.sh \
-  --bag /home/heisan/vscode_project/inspection-chassis-data/navigation/stationary-20261211T073025Z.oaZTi7/bag \
+  --bag "$BAG" \
   --mapping-rate 0.35 \
   --localization-rate 0.30 \
   --occupied-radius 0 \
-  --output-dir /home/heisan/vscode_project/inspection-chassis-data/navigation
+  --output-dir "ws_nav/result"
 
 # --bag                 錄包目錄，必須指定
 # --mapping-rate        建圖時錄包回放倍率，默認 0.35
@@ -353,7 +358,7 @@ bash scripts/functions/run_offline.sh \
 # 自動執行建圖、地圖轉換、ICP 定位及純路徑規劃
 
 # 結果保存位置
-/home/heisan/vscode_project/inspection-chassis-data/navigation/rog-offline-YYYYMMDD-HHMMSSZ/
+# ws_nav/result/rog-offline-YYYYMMDD-HHMMSSZ/
 
 # 主要結果文件
 # maps/stationary.pcd
@@ -371,8 +376,9 @@ bash scripts/functions/run_offline.sh \
 
 # 在 Jetson 本機桌面終端或 SSH 終端執行
 # RUN 換成目前場地的建圖結果總目錄
-NAV=/mnt/nvme2t/hei_san/inspection-chassis/services/navigation
-RUN=/mnt/nvme2t/hei_san/results/jetson-test-20261224-034158Z
+# 在 services/navigation 下執行
+NAV="$PWD"
+RUN="ws_nav/result/jetson-test-20261224-034158Z"
 MAPS="$RUN/mapping/maps"
 
 python3 "$NAV/scripts/functions/record_waypoint.py" "$RUN"

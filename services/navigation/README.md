@@ -4,6 +4,37 @@
 
 Jetson 实车已通过离线录包回归、实时建图、ICP 定位和 Nav2 自主导航验证。建图、导航和宿主机统一使用 ROS 网域 30 和 Fast DDS UDP 配置。底盘本地 RViz 操作、SSH 操作、结果目录及实车验收记录见 [Jetson 实车建图与导航](JETSON_USAGE.md)。
 
+## 宿主机目录与 Docker 挂载
+
+在仓库根目录执行 `cd services/navigation`。四个实车入口按脚本位置找到工作区。
+实车建图和 ROG 离线输出默认共用 `ws_nav/result/`。建图按轮次保存，采点、选图和导航使用相同的目录结构：
+
+```text
+ws_nav/result/
+├── jetson-test-时间/
+│   ├── mapping/maps/      # moving.pcd、moving.pgm、moving.yaml、采点后的 routes.yaml
+│   └── navigation/        # 多次导航、规划和任务日志
+└── rog-offline-时间/       # 离线回放输出，输入录包用 --bag 单独指定
+```
+
+从 `services/navigation` 查看地图及点位，仅读取文件：
+
+```bash
+find ws_nav/result -type f -name moving.yaml
+find ws_nav/result -type f -name routes.yaml
+```
+
+`ws_nav/result/` 已由本模块的 `.gitignore` 排除。Git 拉取只更新程序和文档。首次建图或回放会创建目录。
+迁移数据时，先确认目标端没有同名轮次，再用 SCP 或 rsync 复制完整的 `jetson-test-时间` 目录，并比对文件数量及 SHA-256。
+保留旧数据，直到选图、点位和纯规划验收完成。临时沿用仓库旁的旧数据时，在各终端执行 `export NAV_RESULTS_ROOT=../results`，恢复默认用 `unset NAV_RESULTS_ROOT`。
+`NAV_OFFLINE_RESULTS_ROOT` 默认沿用 `NAV_RESULTS_ROOT`，可单独覆盖。
+
+配置中的相对目录以仓库根目录为基准。`NAV_CONFIG` 文件名及命令行路径以启动终端的当前目录为基准。
+`--routes` 的相对文件名以选中地图的 `mapping/maps` 为基准。不同启动入口应使用同一份数据配置。
+移动仓库后请在新位置重新构建本机工作区，已生成的 colcon 和 CMake 缓存可能记住旧位置。已有运行镜像使用镜像内安装产物。
+Docker 挂载源在运行时解析为宿主机完整路径。容器内的 `/maps`、`/results` 和 `/artifacts/install` 保持固定。
+新导航记录的 `map_source` 相对各自的 `run-info.json`，`route_file` 相对该轮 `summary.json`。整轮搬迁时一并保留地图及点位文件。旧记录中的绝对路径仍按原位置校验，旧地图迁移后请重新启动导航生成新一轮记录。
+
 ## 用现有镜像编译
 
 本机已有 `inspection-navigation-arm64:dev` 时，从仓库根目录运行以下命令。镜像和 QEMU 工具均使用本地缓存。
@@ -38,7 +69,7 @@ bash services/navigation/docker/arm64/build-workspace.sh
 可使用宿主机脚本自动创建时间命名的离线结果目录，并复用下述已有 ARM64 安装产物、依赖镜像和测试工具。示例在仓库根目录执行，录包路径替换为实际路径。
 
 ```bash
-bash services/navigation/scripts/start_mapping.sh --offline --bag /absolute/path/to/bag
+bash services/navigation/scripts/start_mapping.sh --offline --bag "./recordings/example/bag"
 ```
 
 支持 `--mapping-rate`、`--localization-rate`、`--occupied-radius` 、`--nav2-map` 和 `--output-dir` 参数。默认分别以 0.35 倍和 0.30 倍回放，地图额外外扩格数为 0。输出包括地图、JSON 摘要、`run-info.json` 及 `console.log`，使用独立的网络和 DDS 环境。ROG 上若 ARM64 镜像无法执行，先按本页的 QEMU 检查步骤处理。
@@ -49,8 +80,8 @@ bash services/navigation/scripts/start_mapping.sh --offline --bag /absolute/path
 
 ```bash
 NAV="$(pwd)/services/navigation"
-BAG_DIR=/absolute/path/to/bag
-RESULTS_DIR="$(pwd)/../inspection-chassis-data/navigation"
+BAG_DIR=$(realpath -e -- "./recordings/example/bag") || exit 1
+RESULTS_DIR="$NAV/ws_nav/result"
 
 mkdir -p "$RESULTS_DIR" &&
 RUN_DIR=$(mktemp -d "$RESULTS_DIR/regression-XXXXXX") &&

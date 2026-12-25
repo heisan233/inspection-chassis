@@ -3,8 +3,9 @@
 # 宿主機和容器統一使用 ROS_DOMAIN_ID=30、ROS_LOCALHOST_ONLY=0
 # 目前使用原有導航配置和已驗證的 ARM64 執行映像
 
-# 進入導航項目目錄
-cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+# 每個新終端從倉庫根目錄執行一次，已在 services/navigation 時跳過 cd
+cd services/navigation
+# 以下相對路徑從這裡起算，ws_nav/result 是本導航工作區的結果目錄。
 
 <=======================================一.建圖=======================================>
 
@@ -25,7 +26,7 @@ bash scripts/start_mapping.sh
 
 bash scripts/start_mapping.sh \
   --no-record \
-  --output-dir /mnt/nvme2t/hei_san/results \
+  --output-dir "ws_nav/result" \
   --rviz \
   --auto-save \
   --resolution 0.05 \
@@ -58,7 +59,7 @@ bash scripts/start_mapping.sh \
 # 記下終端輸出的本輪建圖結果目錄，導航時需要使用
 
 # 地圖默認保存至
-# /mnt/nvme2t/hei_san/results/jetson-test-YYYYMMDD-HHMMSSZ/mapping/maps/
+# ws_nav/result/jetson-test-YYYYMMDD-HHMMSSZ/mapping/maps/
 
 # 生成的地圖文件
 # moving.pcd
@@ -80,7 +81,7 @@ bash scripts/start_mapping.sh --help
 # 注意替換為自己需要使用的地圖
 
 bash scripts/start_navigation.sh \
-  /mnt/nvme2t/hei_san/results/jetson-test-20261223-024519Z
+  "ws_nav/result/jetson-test-20261223-024519Z"
 
 # 腳本自動完成以下操作
 # 1. 檢查 PCD、PGM、YAML 地圖文件
@@ -94,7 +95,7 @@ bash scripts/start_navigation.sh \
 ----------------導航完整參數啟動方式----------------
 
 bash scripts/start_navigation.sh \
-  /mnt/nvme2t/hei_san/results/jetson-test-20261223-024519Z \
+  "ws_nav/result/jetson-test-20261223-024519Z" \
   --pcd moving.pcd \
   --yaml moving.yaml \
   --rviz
@@ -135,7 +136,8 @@ bash scripts/start_navigation.sh --help
 <===================================三.巡檢點位採集===================================>
 
 # 每個 Jetson 終端先進入導航項目目錄
-cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+# 每個新終端從倉庫根目錄執行一次，已在 services/navigation 時跳過 cd
+cd services/navigation
 
 ----------------啟動一鍵採點----------------
 
@@ -144,7 +146,7 @@ cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
 bash scripts/start_waypoint_recording.sh
 
 # 也可以直接傳入建圖結果總目錄，然後運行
-RUN=/mnt/nvme2t/hei_san/results/jetson-test-20261224-034158Z
+RUN="ws_nav/result/jetson-test-20261224-034158Z"
 bash scripts/start_waypoint_recording.sh "$RUN"
 
 # 啟動導航、等待定位及 Nav2 就緒，自動打開採點和鍵盤控制
@@ -158,7 +160,8 @@ bash scripts/start_waypoint_recording.sh "$RUN"
 <===================================四.多點導航===================================>
 
 # 每個 Jetson 終端先進入導航項目目錄
-cd /mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+# 每個新終端從倉庫根目錄執行一次，已在 services/navigation 時跳過 cd
+cd services/navigation
 
 ----------------使用同一份地圖啟動多點導航----------------
 
@@ -178,7 +181,7 @@ bash scripts/start_waypoint_navigation.sh
 ----------------多點導航可選操作（每次選一條）----------------
 
 # 若另開終端，先設定採點所用的建圖結果總目錄
-RUN=/mnt/nvme2t/hei_san/results/jetson-test-20261224-034158Z
+RUN="ws_nav/result/jetson-test-20261224-034158Z"
 
 # 按編號選圖並只做純規劃，底盤不移動
 bash scripts/start_waypoint_navigation.sh --plan-only
@@ -220,7 +223,7 @@ bash scripts/start_waypoint_navigation.sh --stop
 scripts/functions/config.env
 
 # 所有實車結果默認保存至
-/mnt/nvme2t/hei_san/results/
+# ws_nav/result/（Git 自動忽略，搬遷時另行複製整輪資料）
 
 # 每次建圖創建一個時間命名的總目錄
 # 同一份地圖的多次導航結果保存在對應 navigation 子目錄下
@@ -254,13 +257,15 @@ docker ps
 ----------------採點及多點導航配置與結果----------------
 
 # 默認配置位於 scripts/functions/config.env
+# 自訂配置內的相對目錄以倉庫根目錄為基準，命令行路徑以終端當前目錄為基準。
 # NAV_WAYPOINT_RUN=          留空時列出地圖供選擇，填入場地建圖結果總目錄可固定地圖
 # NAV_WAYPOINT_PLAN=true     默認開啟純規劃
 # NAV_WAYPOINT_CYCLES=1      默認執行一輪
 # 命令行優先於自定義配置，配置保存在一份 Bash 環境文件中
 
-NAV_CONFIG=/自定義配置文件路徑 bash scripts/start_waypoint_recording.sh
-NAV_CONFIG=/自定義配置文件路徑 bash scripts/start_waypoint_navigation.sh
+# 如果要讀取舊資料，先在 ./local.env 填入 NAV_RESULTS_ROOT=../results
+NAV_CONFIG=./local.env bash scripts/start_waypoint_recording.sh
+NAV_CONFIG=./local.env bash scripts/start_waypoint_navigation.sh
 
 # 結果位於本輪 navigation/nav-YYYYMMDD-HHMMSSZ/routes/ 下
 # 純規劃和導航分別保存於獨立的 route-時間/summary.json
@@ -270,7 +275,7 @@ NAV_CONFIG=/自定義配置文件路徑 bash scripts/start_waypoint_navigation.s
 
 <===================================六.個人PC離線測試 底盤不使用===================================>
 
-# 在 ROG 的 services/navigation 目錄下執行
+# 在 ROG 的新終端中執行
 # 確認 QEMU ARM64 已經正常註冊
 cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 # 如果规则不存在
@@ -279,13 +284,16 @@ docker run --privileged --rm --network none --pull never --platform linux/amd64 
   --install arm64
 
 # 進行測試
-cd /home/heisan/vscode_project/inspection-chassis/services/navigation
+# 每個新終端從倉庫根目錄執行一次，已在 services/navigation 時跳過 cd
+cd services/navigation
 
+# BAG 是輸入錄包，可保留在倉庫外。請替換為現有錄包目錄。
+BAG="../../../inspection-chassis-data/navigation/stationary-20261211T073025Z.oaZTi7/bag"
 bash scripts/start_mapping.sh --offline \
-  --bag /home/heisan/vscode_project/inspection-chassis-data/navigation/stationary-20261211T073025Z.oaZTi7/bag \
+  --bag "$BAG" \
   --mapping-rate 0.5 \
   --localization-rate 0.5 \
   --occupied-radius 0
 
 # 離線測試會依次完成建圖、定位及純路徑規劃
-# 結果保存在 ROG 的 inspection-chassis-data/navigation 下
+# 結果保存在 ROG 的 ws_nav/result 下

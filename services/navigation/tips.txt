@@ -1,3 +1,6 @@
+# 在 ROG 倉庫根目錄執行。每次退出容器後，在同一個宿主機終端繼續。
+cd services/navigation
+
 # 使用的amd容器測試啓動方式：
 docker run --rm -it --name ros2-humble-smoke ros2-humble-test:dev bash
 
@@ -23,7 +26,7 @@ docker run --rm -it --name ros2-humble-smoke ros2-humble-test:dev bash
 
 # 使用nav鏡像創建容器，並將項目文件或可修改或只讀的方式掛載進入容器中  ps：此時可以掛載
 # 錄製包，但是作爲演示暫時沒有掛載，於是後續就會退出容器然後再進行掛載運行相關代碼
-NAV=/home/heisan/vscode_project/inspection-chassis/services/navigation
+NAV="$PWD"
 
 docker run --rm -it --pull never --platform linux/arm64 \
   --network none \
@@ -56,14 +59,16 @@ colcon --log-base "$log_dir/colcon" build \
 
 # 重新創建docker容器，準備運行建圖等程序
 
-NAV=/home/heisan/vscode_project/inspection-chassis/services/navigation
-DATA=/home/heisan/vscode_project/inspection-chassis-data/navigation
+# 回到 services/navigation 執行，BASELINE 換成實際錄包的上層目錄
+NAV="$PWD"
+DATA=$(realpath -e -- "../../../inspection-chassis-data/navigation") || exit 1
 BASELINE="$DATA/stationary-20261211T073025Z.oaZTi7"
 
 # 注意這裏創建了臨時目錄
-RUN=$(mktemp -d "$DATA/replay-XXXXXX") &&
+mkdir -p -- "$NAV/ws_nav/result" &&
+RUN=$(mktemp -d "$NAV/ws_nav/result/replay-XXXXXX") &&
 mkdir -p "$RUN/bag" "$RUN/fastlio-runtime/Log" &&
-cp -- "$BASELINE/offline_test.py" "$RUN/offline_test.py" &&
+cp -- "$NAV/docker/arm64/offline_test.py" "$RUN/offline_test.py" &&
 printf '回放輸出目錄：%s\n' "$RUN" &&
 docker run --rm --init -it --pull never --platform linux/arm64 \
   --network none \

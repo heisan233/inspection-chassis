@@ -2,14 +2,29 @@
 # 宿主机操作脚本共用的路径、容器和日志辅助函数。
 set -euo pipefail
 
-FUNCTIONS_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-SCRIPT_DIR=$(cd -- "$FUNCTIONS_DIR/.." && pwd)
-NAV_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd)
-REPO_ROOT=$(cd -- "$NAV_DIR/../.." && pwd)
+FUNCTIONS_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+SCRIPT_DIR=$(cd -- "$FUNCTIONS_DIR/.." && pwd -P)
+NAV_DIR=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
+REPO_ROOT=$(cd -- "$NAV_DIR/../.." && pwd -P)
 if [[ -n ${NAV_CONFIG:-} ]]; then
+  NAV_CONFIG=$(realpath -e -- "$NAV_CONFIG")
   source "$NAV_CONFIG"
 fi
 source "$FUNCTIONS_DIR/config.env"
+
+# 配置文件中的项目路径以仓库为基准。CLI 的目录参数仍相对于调用者的当前目录。
+# Docker 挂载和跨终端调用需要宿主机完整路径。
+resolve_config_paths() {
+  local key resolved
+  for key in "$@"; do
+    if [[ -n ${!key} && ${!key} != /* ]]; then
+      resolved=$(realpath -m -- "$REPO_ROOT/${!key}")
+      printf -v "$key" '%s' "$resolved"
+    fi
+  done
+}
+resolve_config_paths NAV_RESULTS_ROOT NAV_OFFLINE_INSTALL NAV_OFFLINE_RESULTS_ROOT NAV_WAYPOINT_RUN \
+  NAV_DDS_DIR NAV_DDS_ENV NAV_HOST_ROS_SETUP
 
 ENTRYPOINT=/usr/local/bin/inspection-navigation-entrypoint
 BAG_LOCK=/tmp/inspection-navigation-bag.lock
@@ -110,7 +125,7 @@ new_timestamp_dir() {
   mkdir -p -- "$parent"
   path="$parent/$prefix-$(date -u +%Y%m%d-%H%M%SZ)"
   mkdir -- "$path" || fail "结果目录 $path 已存在或无法创建，请检查后重试。"
-  (cd -- "$path" && pwd)
+  (cd -- "$path" && pwd -P)
 }
 
 write_info() {

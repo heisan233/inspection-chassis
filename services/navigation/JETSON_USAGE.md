@@ -27,13 +27,21 @@ FASTRTPS_DEFAULT_PROFILES_FILE=/etc/ros/fastdds/fastdds_udp_only.xml
 SKIP_DEFAULT_XML=1
 ```
 
-对应参考文件位于 [deploy/fastdds](../../deploy/fastdds)。Docker 的 `--network host` 共享宿主机网络，`--ipc private` 保留独立的 IPC 空间。Fast DDS 配置只使用 UDPv4 传输，容器通过同一 ROS 网域直接与宿主机通信。Nav2 发布的 `/cmd_vel` 为 `geometry_msgs/msg/Twist`，由宿主机的底盘控制链路接收。不同底盘独立运行时应分配不同的 Domain ID。
+对应参考文件位于 [deploy/fastdds](../../deploy/fastdds)。启动脚本读取宿主机已部署的配置。Docker 的 `--network host` 共享宿主机网络，`--ipc private` 保留独立的 IPC 空间。Fast DDS 配置只使用 UDPv4 传输，容器通过同一 ROS 网域直接与宿主机通信。Nav2 发布的 `/cmd_vel` 为 `geometry_msgs/msg/Twist`，由宿主机的底盘控制链路接收。不同底盘独立运行时应分配不同的 Domain ID。
 
-当前底盘 `hkc` 用户的 `~/.bashrc` 已自动载入 ROS 2 与 DDS 环境。以下宿主机命令仍显式加载环境，便于在不同终端复现。
+以下宿主机命令显式加载环境，便于在不同终端复现。
 
-## 两个便捷操作入口
+## 便捷操作入口
 
-宿主机日常操作使用 [scripts/start_mapping.sh](scripts/start_mapping.sh) 和 [scripts/start_navigation.sh](scripts/start_navigation.sh)。原来的独立功能脚本集中在 [scripts/functions/](scripts/functions/)，由两个入口调用，也可以用于单独排查问题。脚本使用已验证的 ARM64 镜像、原导航配置和宿主机 DDS。以下命令从底盘的 `/mnt/nvme2t/hei_san/inspection-chassis/services/navigation` 目录执行。
+宿主机日常操作使用 [scripts/start_mapping.sh](scripts/start_mapping.sh) 和 [scripts/start_navigation.sh](scripts/start_navigation.sh)。巡检使用 [采点](scripts/start_waypoint_recording.sh) 和 [多点导航](scripts/start_waypoint_navigation.sh) 入口。独立功能脚本集中在 [scripts/functions/](scripts/functions/)，由便捷入口调用，也可以用于单独排查问题。脚本使用已验证的 ARM64 镜像、原导航配置和宿主机 DDS。每个新的宿主机终端从仓库根目录执行以下命令，后续示例均以导航目录为基准。
+
+```bash
+cd services/navigation
+```
+
+从 `services/navigation` 执行时，实车和离线结果默认写入 `ws_nav/result/`。建图轮次和离线回放分别以 `jetson-test-`、`rog-offline-` 开头。
+若结果目录另有安排，先在每个终端导出同一变量。例如，临时使用迁移前的目录可执行 `export NAV_RESULTS_ROOT=../results`。配置中的相对目录以仓库根目录为基准，命令行路径相对于当前目录。
+下方手工 Docker 示例用 `realpath` 将相对路径转成挂载所需的宿主机完整路径。
 
 ### 建图
 
@@ -43,7 +51,7 @@ bash scripts/start_mapping.sh
 
 默认流程：
 
-1. 在 `/mnt/nvme2t/hei_san/results` 下创建 UTC 时间命名的结果目录，启动建图容器、雷达和 FAST-LIO。
+1. 在 `ws_nav/result` 下创建 UTC 时间命名的结果目录，启动建图容器、雷达和 FAST-LIO。
 2. 等待 `/odom_lio` 数据就绪。本机有图形会话时自动启动建图 RViz，SSH 无图形会话时自动跳过。录包默认关闭。
 3. 在当前终端自动启动键盘控制（初始线速度 0.10 m/s、角速度 0.20 rad/s）。确认现场安全后由操作员手动按键控制底盘。
 4. 按 `Ctrl+C` 退出键盘控制并停稳。脚本自动停止本轮录包（若已启用）、保存 PCD 并转换 PGM/YAML，最后正常结束建图容器及该轮 RViz。
@@ -52,7 +60,7 @@ bash scripts/start_mapping.sh
 如需录包并指定结果父目录：
 
 ```bash
-bash scripts/start_mapping.sh --record --output-dir /mnt/nvme2t/hei_san/results
+bash scripts/start_mapping.sh --record --output-dir ws_nav/result
 ```
 
 也可以调整地图转档和控制参数：
@@ -95,7 +103,7 @@ bash scripts/start_mapping.sh --stop
 使用建图结束时打印的实际结果目录：
 
 ```bash
-bash scripts/start_navigation.sh /mnt/nvme2t/hei_san/results/jetson-test-YYYYMMDD-HHMMSSZ
+bash scripts/start_navigation.sh ws_nav/result/jetson-test-YYYYMMDD-HHMMSSZ
 ```
 
 导航入口启动后台导航容器，检查成套地图，通过 `/lifecycle_manager_navigation/is_active` 确认全部受管理的 Nav2 节点已激活，再读取 ICP 定位信心。总等待时间默认 180 秒，单次生命周期服务和定位信心查询分别最多等待 30 秒和 15 秒，可在 `scripts/functions/config.env` 调整；每次查询结果及退出码分别写入 `navigation-ready.log` 和 `localization-ready.log`。底盘本地桌面自动启动导航 RViz，SSH 无图形会话时自动跳过。操作员从 RViz 或 ROS 2 Action 发布导航目标。
@@ -103,7 +111,7 @@ bash scripts/start_navigation.sh /mnt/nvme2t/hei_san/results/jetson-test-YYYYMMD
 也可以选择已有地图目录和具体文件名：
 
 ```bash
-bash scripts/start_navigation.sh --map-dir /absolute/path/to/maps \
+bash scripts/start_navigation.sh --map-dir ws_nav/result/jetson-test-YYYYMMDD-HHMMSSZ/mapping/maps \
   --pcd moving.pcd --yaml moving.yaml
 ```
 
@@ -168,9 +176,9 @@ jetson-test-YYYYMMDD-HHMMSSZ/
 在宿主机执行。`RUN` 按 UTC 时间生成，每轮结果独立存储。记下输出路径，导航时继续使用。
 
 ```bash
-BASE=/mnt/nvme2t/hei_san
-NAV="$BASE/inspection-chassis/services/navigation"
-RUN="$BASE/results/jetson-test-$(date -u +%Y%m%d-%H%M%SZ)"
+NAV="$PWD"
+RESULTS=$(realpath -m -- "ws_nav/result")
+RUN="$RESULTS/jetson-test-$(date -u +%Y%m%d-%H%M%SZ)"
 
 mkdir -p "$RUN/mapping"/{maps,logs,config}
 echo "$RUN"
@@ -237,7 +245,7 @@ ros2 bag record --storage sqlite3 -o /results/bag \
 在 Jetson 桌面终端执行：
 
 ```bash
-NAV=/mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+NAV="$PWD"
 
 source /opt/ros/humble/setup.bash
 set -a
@@ -308,9 +316,9 @@ ls -lh /results/maps/
 选择建图时保存的同一个 `RUN`，将下方示例中的时间替换为实际目录。若继续使用建图阶段终端 1 的宿主机 Bash，可直接保留之前的 `RUN` 变量。
 
 ```bash
-BASE=/mnt/nvme2t/hei_san
-NAV="$BASE/inspection-chassis/services/navigation"
-RUN="$BASE/results/jetson-test-YYYYMMDD-HHMMSSZ"
+NAV="$PWD"
+RESULTS=$(realpath -m -- "ws_nav/result")
+RUN="$RESULTS/jetson-test-YYYYMMDD-HHMMSSZ"
 
 ls -lh "$RUN/mapping/maps/"
 mkdir -p "$RUN/navigation"/{config,logs}
@@ -367,7 +375,7 @@ ros2 run tf2_ros tf2_echo map base_link
 在 Jetson 桌面终端执行：
 
 ```bash
-NAV=/mnt/nvme2t/hei_san/inspection-chassis/services/navigation
+NAV="$PWD"
 
 source /opt/ros/humble/setup.bash
 set -a
@@ -422,7 +430,7 @@ ros2 topic echo /cmd_vel
 
 ## 三、结果目录
 
-车端结果统一存放在 `/mnt/nvme2t/hei_san/results/jetson-test-YYYYMMDD-HHMMSSZ/`：
+脚本默认将车端结果存放在 `ws_nav/result/jetson-test-YYYYMMDD-HHMMSSZ/`：
 
 ```text
 jetson-test-YYYYMMDD-HHMMSSZ/
@@ -448,10 +456,12 @@ jetson-test-YYYYMMDD-HHMMSSZ/
 
 ## 四、实车验收记录
 
+以下只记录当时的轮次目录名，历史数据仍在原结果根目录，切换代码不会搬移数据。
+
 2026-12-23（UTC 目录时间），使用 Git `70c3835` 对应的 `inspection-navigation-arm64:jetson-70c3835`，通过 Jetson 本地终端及 RViz 完成同一网域的建图、ICP 定位、Nav2 导航验证。结果目录：
 
 ```text
-/mnt/nvme2t/hei_san/results/jetson-test-20261223-024519Z/
+jetson-test-20261223-024519Z/
 ```
 
 - 三份地图文件已保存，PCD 约 8.5 MiB，PGM 约 591 KiB。

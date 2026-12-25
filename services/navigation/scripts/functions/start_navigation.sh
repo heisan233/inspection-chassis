@@ -31,11 +31,11 @@ if [[ -n "$run" && -n "$maps" ]]; then
 fi
 if [[ -n "$run" ]]; then
   [[ -d "$run/mapping/maps" ]] || fail "找不到建图地图目录：$run/mapping/maps"
-  run=$(cd -- "$run" && pwd)
+  run=$(cd -- "$run" && pwd -P)
   maps="$run/mapping/maps"
 elif [[ -n "$maps" ]]; then
   [[ -d "$maps" ]] || fail "地图目录不存在：$maps"
-  maps=$(cd -- "$maps" && pwd)
+  maps=$(cd -- "$maps" && pwd -P)
 else
   usage
   exit 1
@@ -48,13 +48,15 @@ lock_live_operations
 check_no_live_container
 if [[ -z "$run" ]]; then
   run=$(new_timestamp_dir "$NAV_RESULTS_ROOT" jetson-nav)
-  write_live_info "$run/run-info.json" navigation "$run" "$image" "map_source=$maps"
+  origin=$(realpath --relative-to="$run" -- "$maps")
+  write_live_info "$run/run-info.json" navigation "$run" "$image" "map_source=$origin"
 fi
 output=$(new_timestamp_dir "$run/navigation" nav)
 mkdir -p "$output"/{config,logs}
 params=/artifacts/install/navigation/share/navigation/config/robots/mid360s_robot/nav2_params.yaml
+origin=$(realpath --relative-to="$output" -- "$maps")
 write_live_info "$output/run-info.json" navigation "$run" "$image" \
-  "map_source=$maps" "pcd=$pcd" "nav2_map=$yaml_file" "params_file=$params" \
+  "map_source=$origin" "pcd=$pcd" "nav2_map=$yaml_file" "params_file=$params" \
   "pcd_sha256=$(sha256sum < "$maps/$pcd" | cut -d ' ' -f 1)" \
   "yaml_sha256=$(sha256sum < "$maps/$yaml_file" | cut -d ' ' -f 1)"
 

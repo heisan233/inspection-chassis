@@ -220,13 +220,18 @@ def result_parent(root, metadata, args):
         info = json.loads((nav_run / "run-info.json").read_text(encoding="utf-8"))
         expected = {
             "mode": "navigation",
-            "map_source": str(root),
             "pcd": metadata["pcd"]["file"],
             "nav2_map": metadata["yaml"]["file"],
             "pcd_sha256": metadata["pcd"]["sha256"],
             "yaml_sha256": metadata["yaml"]["sha256"],
         }
-        if not isinstance(info, dict) or any(info.get(key) != value for key, value in expected.items()):
+        # 新记录以 run-info.json 所在目录为基准，兼容旧版绝对路径。
+        source = info.get("map_source") if isinstance(info, dict) else None
+        if (
+            not isinstance(source, str) or not source
+            or (nav_run / source).resolve() != root
+            or any(info.get(key) != value for key, value in expected.items())
+        ):
             raise ValueError("--nav-run 的导航记录与点位地图不匹配")
         parent = nav_run / "routes"
     return args.output_dir or parent
@@ -312,7 +317,7 @@ def run(root, route, points, args, ros_args):
             "mode": "navigation" if args.execute else "planning",
             "state": "running",
             "started_at_utc": start_time.isoformat(timespec="seconds"),
-            "route_file": str(args.routes),
+            "route_file": os.path.relpath(args.routes, output),
             "selection": [point["name"] for point in points],
             "map": metadata,
             "points": [],
