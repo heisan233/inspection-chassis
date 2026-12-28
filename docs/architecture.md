@@ -10,9 +10,9 @@
 | 巡检控制服务 | `control` | `inspection-control` | 通过 8091 接收请求，控制相机和云台，抓图并调用视觉服务 | 已接入整机 Compose |
 | YOLO 视觉服务 | `vision` | `inspection-vision` | 通过 8092 接收图片，使用 GPU 识别仪表并返回读数 | 已接入整机 Compose |
 | 语音播报服务 | `voice` | `inspection-voice` | 订阅 ROS 2 的 `/voice_text`，合成并播放语音 | 已接入整机 Compose |
-| 导航服务 | `navigation` | `inspection-navigation` | 定位、路径规划和自主导航 | 已预留入口，未启用导航容器 |
+| 导航服务 | `navigation` | `inspection-navigation-nav` | 定位、路径规划和自主导航 | 可选 ARM64 服务，需手动选图并启用 |
 
-默认情况下，主程序调用机器人上已有的 ROS 2 导航节点。切换到导航容器前，请按[部署说明](deployment.md)配置镜像并启用 `navigation`，避免两套导航同时运行。
+主程序通过 ROS 2 Action 使用已就绪的 Nav2。可用[独立导航脚本](../services/navigation/JETSON_USAGE.md)或[Compose 导航配置](deployment.md#导航容器)提供此服务。两种方式共用默认容器名，同一时刻只选一种。地图仅挂载到导航服务，主程序仍从现场配置读取巡检路线。
 
 ## 按需调试容器
 

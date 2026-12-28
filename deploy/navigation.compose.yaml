@@ -1,22 +1,57 @@
 services:
   navigation:
     profiles: [navigation]
-    container_name: inspection-navigation
-    image: ${NAV_IMAGE:-inspection-navigation:local}
+    container_name: inspection-navigation-nav
+    image: ${NAV_IMAGE:-inspection-navigation-arm64:jetson-70c3835}
     pull_policy: never
+    platform: linux/arm64
+    runtime: runc
     network_mode: host
-    restart: unless-stopped
+    ipc: private
+    restart: "no"
     init: true
+    user: "${NAV_USER:-1000:1000}"
+    cpus: ${NAV_CPUS:-3}
+    mem_limit: ${NAV_MEMORY:-5g}
+    stop_signal: SIGINT
+    stop_grace_period: ${NAV_STOP_TIMEOUT:-30}s
     logging:
       driver: json-file
       options:
         max-size: 100m
         max-file: "3"
     environment:
+      HOME: /tmp
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-30}"
       ROS_LOCALHOST_ONLY: "0"
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp
       FASTRTPS_DEFAULT_PROFILES_FILE: /etc/ros/fastdds/fastdds_udp_only.xml
       SKIP_DEFAULT_XML: "1"
     volumes:
-      - ./fastdds:/etc/ros/fastdds:ro
+      - ./deploy/fastdds:/etc/ros/fastdds:ro
+      # 只挂载本轮地图和独立输出目录，缺少目录时让 Docker 拒绝启动。
+      - type: bind
+        source: "${NAV_RUN_DIR:-./services/navigation/ws_nav/result/.unselected}/mapping/maps"
+        target: /maps
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${NAV_OUTPUT_DIR:-./services/navigation/ws_nav/result/.unselected-output}"
+        target: /results
+        bind:
+          create_host_path: false
+    # 保留原镜像入口加载 ROS，覆盖默认 site.*。先检查地图，再启动雷达。
+    command:
+      - bash
+      - -ec
+      - |
+        for file in /maps/moving.pcd /maps/moving.yaml /maps/moving.pgm; do
+          test -s "$$file" && test -r "$$file" || { echo "地图缺失或不可读：$$file" >&2; exit 1; }
+        done
+        mkdir -p /results/logs
+        exec ros2 launch navigation navigation_stack.launch.py \
+          params_file:=/artifacts/install/navigation/share/navigation/config/robots/mid360s_robot/nav2_params.yaml \
+          publish_initial_pose:=false \
+          open3d_map:=/maps/moving.pcd nav2_map:=/maps/moving.yaml \
+          ros_log_dir:=/results/logs/ros-navigation

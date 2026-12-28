@@ -7,8 +7,32 @@
 1. 用 .env.example 在仓库根目录创建私有 .env，限制读取权限。每台机器设置 ROBOT_ID、SITE_ID、ROS_DOMAIN_ID、PTZ_DEVICE、DATA_ROOT（绝对路径）、CAMERA_PASSWORD 和可选 WECHAT_WEBHOOK_URL。不要提交 .env，不要对外分享包含密钥的 Compose 完整渲染输出。
 2. 新设备从 config/robots/robot_001 复制一份独立目录，目录名与 ROBOT_ID 对应；核对 IP、通道、串口参数、关节名、行程。保留旧程序两个不同的取值：回零 home=0.005，导航前 travel=-0.005。未确认机械定义前禁止启用运动。
 3. 新现场在 config/sites 下维护 routes.yaml、camera.yaml、thresholds.yaml。路线中的名称要与相机预置点逐一匹配，地图与定位参数由导航方确认。不同机器共用同一现场配置时不必复制源码。ROS_DOMAIN_ID 必须与宿主机驱动、导航一致，不同机器避免使用相同域。
-4. 导航默认由已有外部 ROS 2 节点提供。只有同事交付已构建且自带入口的镜像后，才设置 NAV_IMAGE 和 COMPOSE_PROFILES=navigation；如需挂载地图、雷达设备等，与导航负责人在 deploy/navigation.compose.yaml 核对。不要并行启动两套导航。
+4. 现场已有导航时保持 `navigation` 配置关闭。需要使用原 ARM64 镜像时，按[导航容器](#导航容器)选择地图，仅启动该服务。
 5. 在目标 Jetson 检查 Docker 自启、Compose 插件、NVIDIA 运行时、ROS 2 Humble、Fast DDS、串口与 /dev/snd。在目标 Jetson 上构建 ARM64 镜像。检查音频输出和网络；若暂不使用语音，可只启动 vision、control、manager。
+
+## 导航容器
+
+整机部署时导航服务默认关闭。Jetson 沿用本机已有的 `inspection-navigation-arm64:jetson-70c3835`，无须重新构建。已有私有 `.env` 若仍指定 `NAV_IMAGE=inspection-navigation:local`，部署前核对并更新该值。不要将 `navigation` 加入常驻的 `COMPOSE_PROFILES`。
+
+从仓库根目录选择一个建图结果总目录。将示例目录名替换为实际轮次。根目录 Compose 以仓库为相对路径基准，只有导航服务会挂载地图。下面的命令检查地图及容器占用情况，创建本轮输出目录并验证配置，**不会启动容器**。
+
+```bash
+(
+  source services/navigation/scripts/functions/common.sh
+  export NAV_RUN_DIR=./services/navigation/ws_nav/result/jetson-test-YYYYMMDD-HHMMSSZ
+  validate_maps "$NAV_RUN_DIR/mapping/maps" moving.pcd moving.yaml
+  check_no_live_container
+  export NAV_USER="$(id -u):$(id -g)"
+  NAV_OUTPUT_DIR="$(new_timestamp_dir "$NAV_RUN_DIR/navigation" nav)"
+  export NAV_OUTPUT_DIR
+  docker compose --profile navigation config -q
+  printf '本轮输出目录：%s\n' "$NAV_OUTPUT_DIR"
+)
+```
+
+- `NAV_RUN_DIR/mapping/maps/` 只读挂到 `/maps`，需要 `moving.pcd`、`moving.yaml` 及其引用的 `moving.pgm`。每次创建新的 `NAV_OUTPUT_DIR` 挂到 `/results`，ROS 日志位于 `logs/ros-navigation/`。两处目录必须已存在。标准输出可用 `docker compose --profile navigation logs navigation` 查看。检查配置不会验证物理雷达或定位状态。
+- 正式启动前确认底盘停稳、无巡检任务、外部导航和独立建图/导航容器均已退出，核对当前网域与现场控制权。仅在维护窗口内，在上面子 Shell 的配置检查命令之后加入 `docker compose --profile navigation up -d --no-deps --no-build --pull never navigation`。不指定服务名可能同时启动其他服务。确认无任务且底盘停稳后，在相同项目目录执行 `docker compose --profile navigation stop navigation` 和 `docker compose --profile navigation rm -f navigation`，保留宿主机输出。独立脚本和 Compose 共用默认导航容器名，须用各自的方式停止并移除容器。
+- `manager` 仍读取 `config/sites/<SITE_ID>/routes.yaml`。当前深圳路线保留供旧场地测试，尚未绑定新地图。切勿把新图的同名点位直接当作旧路线使用。选图后先核对定位、Nav2 就绪和纯规划结果，确认路线与拍摄预置点后才可进入实车巡检。主程序自动启停导航的接口留待下一阶段。
 
 ## USB 扬声器
 

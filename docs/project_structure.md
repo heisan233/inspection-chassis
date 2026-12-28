@@ -296,11 +296,16 @@ docs/
 
 ## 导航工作区
 
-由导航负责人维护。整机默认连接已有 ROS 2 导航节点。可选容器由 `deploy/navigation.compose.yaml` 管理，需要单独提供导航镜像。深圳展厅地图在 `ws_nav/src/navigation/maps/`。
+由导航负责人维护。整机默认连接已有 ROS 2 导航节点。可选容器由 [导航配置](../deploy/navigation.compose.yaml) 管理，启用方法见[部署说明](deployment.md#导航容器)。当前实车地图及巡检点位保存在 `ws_nav/result/<建图轮次>/mapping/maps/`，随设备单独迁移，源码目录内的地图仅供参考。
 
 ```text
 services/navigation/
+├── docker/arm64/                                               # ARM64 依赖、运行镜像和离线回放
+├── scripts/                                                    # 建图、导航、采点及多点导航入口和分功能脚本
+├── README.md                                                   # 构建和目录说明
+├── JETSON_USAGE.md                                             # 底盘使用说明
 ├── ws_nav/                                                     # 导航工作区
+│   ├── result/                                                 # 本机地图、点位、录包和日志，Git 忽略
 │   └── src/                                                    # 源码
 │       ├── FAST_LIO/                                           # 激光雷达与惯导融合建图
 │       │   ├── Log/                                            # 建图日志目录

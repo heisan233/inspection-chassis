@@ -6,7 +6,8 @@ include:
   - ./services/inspection_control/compose.yaml
   - ./apps/inspection_manager/compose.yaml
   - ./services/voice/compose.yaml
-  - ./deploy/navigation.compose.yaml
+  - path: ./deploy/navigation.compose.yaml
+    project_directory: .
   - ./tools/robot_dashboard/compose.yaml
   - ./tools/point_collector/compose.yaml
   - ./tools/camera/compose.yaml
