@@ -129,7 +129,7 @@ def _make_nodes(context):
                 EmitEvent(event=Shutdown(
                     reason=f'fastlio_mapping exited (code {event.returncode}); shutting down entire launch.'
                 ))
-            ] if 'fastlio_mapping' in getattr(event, 'process_name', '')
+            ] if not context.is_shutdown and 'fastlio_mapping' in getattr(event, 'process_name', '')
             else []
         ),
     )

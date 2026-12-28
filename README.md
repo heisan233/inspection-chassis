@@ -62,6 +62,8 @@ inspection-chassis/
 ## 模块文档
 
 - [导航工作区](services/navigation/ws_nav/src/navigation/README.md)
+- [ARM64 导航构建](services/navigation/README.md)
+- [Jetson 实车建图与导航](services/navigation/JETSON_USAGE.md)
 - [YOLO 独立部署说明](services/yolo/README.md)（不能与整机 Compose 同时管理同一个容器）
 - [旧版巡检操作入口](host/mo/README.md)
 - [旧版相机与识别服务](host/inspection_robot/README.md)

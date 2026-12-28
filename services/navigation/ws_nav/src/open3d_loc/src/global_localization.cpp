@@ -24,6 +24,7 @@
 #include <Eigen/Core>
 #include <Eigen/Dense>
 #include <open3d/Open3D.h>
+#include <open3d/pipelines/registration/FastGlobalRegistration.h>
 
 #include "open3d_registration/open3d_registration.h"
 #include "open3d_conversions/open3d_conversions.h"
