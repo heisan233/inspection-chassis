@@ -2,13 +2,15 @@ import logging
 import threading
 from uuid import uuid4
 
+from .planning import PlanRequest
 from .state_machine import Cancelled, State
 
 logger = logging.getLogger(__name__)
 
 
 class TaskManager:
-    def __init__(self, scheduler, points, cancel, enabled=False):
+    def __init__(self, scheduler, points, cancel, enabled=False, *, planner=None):
+        self.planner = planner
         self.scheduler = scheduler
         self.points = points
         self.cancel = cancel
@@ -21,8 +23,10 @@ class TaskManager:
         self.last = {}
         self.detail = ""
 
-    def command(self, action, point=None, cycles=1):
+    def command(self, action, point=None, cycles=1, *, run=None, points=None):
         with self.lock:
+            if action != "plan-only" and (run is not None or points is not None):
+                raise ValueError("建图轮次和点位列表仅供 plan-only 使用")
             if action == "status":
                 return dict(
                     state=self.state,
@@ -37,7 +41,21 @@ class TaskManager:
                 if self.job or self.state != State.IDLE:
                     raise ValueError("巡检任务尚未结束，拒绝切换")
                 self.enabled = False
+                self.planner = None
                 return {"accepted": action}
+            if action == "plan-only":
+                if self.planner is None:
+                    raise ValueError("纯规划接口未配置")
+                if self.job or self.closing:
+                    raise ValueError("已有任务或服务正在退出")
+                if point is not None or type(cycles) is not int or cycles != 1:
+                    raise ValueError("纯规划只接受建图轮次和点位列表，限一轮")
+                selection = PlanRequest.parse(run, points)
+                self.job = (uuid4().hex, selection, 1)
+                self.cancel.clear()
+                self.state = State.SELF_CHECK
+                self.lock.notify_all()
+                return {"accepted": self.job[0]}
             if action == "start":
                 if not self.enabled or self.closing:
                     raise ValueError("未授权运动或服务正在退出")
@@ -53,6 +71,8 @@ class TaskManager:
                 return {"accepted": self.job[0]}
             if action not in ("pause", "resume", "stop") or not self.job:
                 raise ValueError("命令不适用或没有活动任务")
+            if isinstance(self.job[1], PlanRequest) and action != "stop":
+                raise ValueError("纯规划仅支持停止，不支持暂停或继续")
             if action == "stop":
                 self.cancel.set()
             self.paused = action == "pause"
@@ -84,12 +104,18 @@ class TaskManager:
                     return
                 task, points, cycles = self.job
             result, message = State.COMPLETED, ""
-            storage = self.scheduler.storage
             began = False
+            report = {}
             try:
-                storage.begin(task, points[0].name if len(points) == 1 else None, cycles)
-                began = True
-                self.scheduler.run(task, points, cycles, self.step)
+                if isinstance(points, PlanRequest):
+                    # 纯规划跳过整机自检、升降回零、拍摄和实车任务存储。
+                    report = dict(mode="planning", run=points.run)
+                    report.update(self.planner.run(task, points, self.cancel, self.step))
+                else:
+                    storage = self.scheduler.storage
+                    storage.begin(task, points[0].name if len(points) == 1 else None, cycles)
+                    began = True
+                    self.scheduler.run(task, points, cycles, self.step)
                 self.step(State.COMPLETED)
             except Cancelled:
                 result = State.CANCELLED
@@ -104,7 +130,7 @@ class TaskManager:
                     logger.exception("任务汇总写入失败")
                     self.enabled = False
             with self.lock:
-                self.last = dict(task_id=task, state=result, message=message)
+                self.last = dict(task_id=task, state=result, message=message, **report)
                 self.state, self.job, self.detail = State.IDLE, None, ""
                 self.paused = False
                 self.cancel.clear()

@@ -5,6 +5,7 @@ WORKDIR /app
 COPY apps/inspection_manager/requirements.txt .
 RUN python3 -m pip install --no-cache-dir -r requirements.txt
 COPY common ./common
+COPY services/navigation/scripts/functions/record_waypoint.py ./services/navigation/scripts/functions/record_waypoint.py
 COPY apps/inspection_manager/src/inspection_manager ./inspection_manager
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 CMD ["python3", "-m", "inspection_manager.main"]

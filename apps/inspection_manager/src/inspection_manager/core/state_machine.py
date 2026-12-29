@@ -4,6 +4,8 @@ from enum import Enum
 class State(str, Enum):
     IDLE = "IDLE"
     SELF_CHECK = "SELF_CHECK"
+    LOCALIZING = "LOCALIZING"
+    PLANNING = "PLANNING"
     NAVIGATING = "NAVIGATING"
     LIFTING = "LIFTING"
     INSPECTING = "INSPECTING"

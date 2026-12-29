@@ -45,6 +45,9 @@ def main():
     start = actions.add_parser("start")
     start.add_argument("--point")
     start.add_argument("--cycles", type=int, default=1)
+    plan = actions.add_parser("plan-only", help="仅检查定位和路径，不执行巡检")
+    plan.add_argument("--run", required=True, help="建图结果目录名，不含父目录")
+    plan.add_argument("--points", nargs="+", help="按指定点名规划，省略则按采集顺序")
     for name in ("stop", "status", "pause", "resume", "prepare-debug"):
         actions.add_parser(name)
     try:

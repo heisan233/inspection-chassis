@@ -171,12 +171,21 @@ write_live_info() {
 launch_live() {
   local mode=$1 name=$2 run=$3 output=$4 logfile=$5 maps=$6
   shift 6
-  local map_mount=()
+  local map_mount=() cid_args=()
+  if [[ -n ${NAV_PLAN_CIDFILE:-} && "$mode" == navigation ]]; then
+    cid_args=(
+      --cidfile "$NAV_PLAN_CIDFILE"
+      --label "inspection.plan=$NAV_PLAN_TASK"
+      --mount "type=bind,source=$(dirname -- "$NAV_PLAN_CIDFILE")/data,target=/plan-output"
+      --mount "type=bind,source=$FUNCTIONS_DIR,target=/plan-tools,readonly"
+      --mount "type=bind,source=$NAV_DIR/host/plan_runtime.py,target=/probe.py,readonly"
+    )
+  fi
   if [[ -n "$maps" ]]; then
     map_mount=(--mount "type=bind,source=$maps,target=/maps,readonly")
   fi
   docker run --rm --detach --init --pull never --platform linux/arm64 \
-    --name "$name" --runtime runc --network host --ipc private \
+    "${cid_args[@]}" --name "$name" --runtime runc --network host --ipc private \
     --cpus "$NAV_CPUS" --memory "$NAV_MEMORY" \
     --stop-signal SIGINT --stop-timeout "$NAV_STOP_TIMEOUT" \
     --user "$(id -u):$(id -g)" -e HOME=/tmp \

@@ -7,6 +7,10 @@
 !apps/inspection_manager/src/
 !apps/inspection_manager/src/**
 !services/
+!services/navigation/
+!services/navigation/scripts/
+!services/navigation/scripts/functions/
+!services/navigation/scripts/functions/record_waypoint.py
 !services/inspection_control/
 !services/inspection_control/requirements.txt
 !services/inspection_control/src/

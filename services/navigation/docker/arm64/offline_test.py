@@ -40,7 +40,7 @@ ROS = ["ros2", "launch"]
 
 
 @contextmanager
-def running(label, command, output_dir):
+def running(label, command, output_dir, *, graceful_launch=False):
     with (output_dir / f"{label}.log").open("w") as log:
         print(f"{label}: starting", flush=True)
         process = subprocess.Popen(
@@ -52,7 +52,11 @@ def running(label, command, output_dir):
             for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
                 if process.poll() is not None:
                     break
-                os.killpg(process.pid, sig)
+                # 先让 ros2 launch 按依赖顺序关闭节点，超时后再终止整个进程组。
+                if graceful_launch and sig == signal.SIGINT:
+                    process.send_signal(sig)
+                else:
+                    os.killpg(process.pid, sig)
                 try:
                     process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
@@ -289,18 +293,19 @@ def offline_path(node, buffer, nav, launch, evidence):
     print(f"No planning-only path: {tests}", flush=True)
 
 
-def localization(node, evidence, bag, output_dir, rate, playback_timeout, nav2_map):
+def localization(node, evidence, bag, output_dir, rate, playback_timeout, nav2_map,
+                 *, pcd=None, on_ready=None):
     buffer = Buffer(cache_time=Duration(seconds=30), node=node)
     listener = TransformListener(buffer, node)
     evidence["nav2_map_yaml"] = str(nav2_map)
     evidence["localization_messages"] = track_odometry(node)
     localization_log = output_dir / "localization.log"
-    pcd = output_dir / "maps" / "stationary.pcd"
+    pcd = pcd or output_dir / "maps" / "stationary.pcd"
     with running("localization", ROS + [
         "navigation", "localization_nav.launch.py", "robot_name:=mid360s_robot",
         "fastlio_config_file:=mid360s.yaml", "fastlio_rviz:=false", "use_sim_time:=true",
         f"open3d_map:={pcd}", f"ros_log_dir:={output_dir / 'ros-localization'}",
-    ], output_dir) as launch:
+    ], output_dir, graceful_launch=on_ready is not None) as launch:
         wait_for(node, lambda: driver_subscriptions_ready(node)
                  and bool(node.get_publishers_info_by_topic("/odom2map")),
                  70, "localization process and sensor subscriptions", launch)
@@ -322,9 +327,13 @@ def localization(node, evidence, bag, output_dir, rate, playback_timeout, nav2_m
                 "navigation", "nav2_bringup.launch.py", "robot_name:=mid360s_robot",
                 "nav_to_pose_bt:=wait_first", "use_sim_time:=true",
                 f"nav2_map:={nav2_map}", f"ros_log_dir:={output_dir / 'ros-nav2'}",
-            ], output_dir) as nav:
+            ], output_dir, graceful_launch=on_ready is not None) as nav:
                 nav2_status(node, nav, launch, player, evidence)
                 print(f"Nav2: {evidence['nav2_lifecycle']}", flush=True)
+                if on_ready is not None:
+                    # 联调由 manager 指定路线。请求结束后由宿主机释放容器。
+                    listener.unregister()
+                    return on_ready()
                 offline_path(node, buffer, nav, launch, evidence)
                 wait_for(node, lambda: player.poll() is not None, playback_timeout,
                          "the complete localization playback", nav, launch)
