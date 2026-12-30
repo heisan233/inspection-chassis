@@ -16,12 +16,14 @@ class Orientation(Coordinate):
 
 
 class Preset(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     name: str
-    lift_height: float
+    lift_height: float = Field(strict=True)
     camera: CameraOptions | None = None
 
 
 class Point(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str
     position: Coordinate
     orientation: Orientation
@@ -33,7 +35,11 @@ class Route(BaseModel):
 
 
 def load_path(settings):
-    points = Route.model_validate(read_yaml(settings.site_dir / "routes.yaml")).navigation_points
+    return validate_points(settings, read_yaml(settings.site_dir / "routes.yaml"))
+
+
+def validate_points(settings, route):
+    points = Route.model_validate(route).navigation_points
     lift = settings.hardware["lift"]
     if (
         not -0.995 <= lift["top"] < lift["home"] <= 0.005
@@ -44,8 +50,14 @@ def load_path(settings):
         raise ValueError("导航点重名")
     for point in points:
         identifier(point.name)
+        if not 0.99 <= sum(x*x for x in point.orientation.model_dump().values()) ** 0.5 <= 1.01:
+            raise ValueError(f"导航点 {point.name} 方向无效")
+        if len({preset.name for preset in point.presets}) != len(point.presets):
+            raise ValueError(f"点位 {point.name} 的预置点重名")
         for preset in point.presets:
             identifier(preset.name)
+            if any(key in preset.name for key in ("/", "\\")) or preset.name in (".", ".."):
+                raise ValueError("预置点名称不能是路径")
             if not lift["top"] <= preset.lift_height <= lift["home"]:
                 raise ValueError(f"预置点 {preset.name} 超出行程")
     return points

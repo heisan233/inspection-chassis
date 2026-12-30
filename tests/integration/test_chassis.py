@@ -51,6 +51,7 @@ class IntegrationTests(unittest.TestCase):
         self.storage = Storage(self.settings)
         self.points = load_path(self.settings)
         self.camera = Mock()
+        self.camera.presets = {"1-1": "101"}
         self.camera.capture.return_value = cv2.imencode(".jpg", np.zeros((20, 40, 3), np.uint8))[
             1
         ].tobytes()
@@ -121,7 +122,10 @@ class IntegrationTests(unittest.TestCase):
     def test_health_and_inspect_with_rotation_and_empty_readings(self):
         with endpoint(self.vision) as vision:
             self.settings.app["vision_endpoint"] = vision
-            self.assertEqual(self.control.process({"action": "health"})["code"], 0)
+            reply = self.control.process({"action": "health"})
+            self.assertEqual(reply["code"], 0)
+            self.assertEqual(reply["presets"], ["1-1"])
+            self.assertTrue(reply["camera_enabled"])
             self.camera.self_test.assert_not_called()
             self.camera.capture.assert_not_called()
             self.pipeline.predict.return_value = {"values": {}}

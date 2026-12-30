@@ -87,6 +87,10 @@ managed_container() {
   container_running "$name" || fail "容器 $name 未运行，或 Docker 无法访问。"
   [[ $(container_label "$name" mode) == "$mode" ]] ||
     fail "容器 $name 不是由这些脚本启动的，请按原手动流程管理。"
+  local owner
+  owner=$(docker container inspect --format '{{with index .Config.Labels "inspection.plan"}}{{.}}{{end}}' "$name") ||
+    fail '无法核对导航容器所属任务。'
+  [[ -z $owner ]] || fail "容器由 manager 任务 $owner 持有，请先在巡检端停止任务。"
   printf '%s\n' "$name"
 }
 

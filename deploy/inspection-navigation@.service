@@ -1,0 +1,14 @@
+[Unit]
+Description=Inspection navigation bridge (%f)
+
+[Service]
+Type=simple
+WorkingDirectory=%f
+ExecStart=/usr/bin/bash scripts/navigation-manager.sh bridge
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=120
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,42 @@
+# 与仓库根目录 compose.yaml 叠加，仅覆盖 manager 和 control 的必要配置。
+services:
+  manager:
+    labels:
+      inspection.map-manager: "true"
+    environment:
+      NAV_ROUTE_ONLY: "true"
+      NAV_PLAN_SOCKET: /nav-link/plan.sock
+      NAV_PLAN_RESULTS_ROOT: /nav-input
+      ENABLE_MOTION: "${NAV_MANAGER_MOTION:-false}"
+      ENABLE_STATIONARY_TEST: "${NAV_MANAGER_STATIC:-false}"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - "${INSPECTION_INTEGRATION_ROOT:?}/apps/inspection_manager/src/inspection_manager:/app/inspection_manager:ro"
+      - "${INSPECTION_INTEGRATION_ROOT:?}/common:/app/common:ro"
+      - "${INSPECTION_INTEGRATION_ROOT:?}/services/navigation/scripts/functions/record_waypoint.py:/app/services/navigation/scripts/functions/record_waypoint.py:ro"
+      - "${INSPECTION_MODE_ROOT:?}:/mode:ro"
+      - "${INSPECTION_CONFIG_ROOT:?}:/config:ro"
+      - "${INSPECTION_DDS_ROOT:?}:/etc/ros/fastdds:ro"
+      - "${INSPECTION_RESULT_ROOT:?}:/data"
+      - type: bind
+        source: ${NAV_RESULTS_ROOT:?}
+        target: /nav-input
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${NAV_LINK_DIR:?}
+        target: /nav-link
+        read_only: true
+        bind:
+          create_host_path: false
+  control:
+    environment:
+      ENABLE_MOTION: "${NAV_CONTROL_ENABLED:-false}"
+      INSPECTION_KEEP_PHOTOS: "true"
+    volumes:
+      - "${INSPECTION_RESULT_ROOT:?}:/data"
+      - "${INSPECTION_MODE_ROOT:?}:/mode:ro"
+      - "${INSPECTION_CONFIG_ROOT:?}:/config:ro"
+      - "${INSPECTION_INTEGRATION_ROOT:?}/services/inspection_control/src/inspection_control/inspection.py:/app/inspection_control/inspection.py:ro"
+      - "${INSPECTION_INTEGRATION_ROOT:?}/services/inspection_control/src/inspection_control/camera/devices.py:/app/inspection_control/camera/devices.py:ro"

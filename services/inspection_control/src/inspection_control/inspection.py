@@ -1,5 +1,6 @@
 import base64
 import logging
+import os
 import time
 from datetime import datetime
 
@@ -56,6 +57,7 @@ class Inspection:
             if req.action == "health":
                 self.vision({"action": "hardware_self_test"}, 3000)
                 self.camera.check()
+                reply.update(presets=sorted(self.camera.presets), camera_enabled=self.enabled)
             elif not self.enabled:
                 raise ServiceError("disabled", "尚未启用云台动作")
             elif req.action == "hardware_self_test":
@@ -64,7 +66,7 @@ class Inspection:
                 if not req.preset_point.strip():
                     raise ServiceError("preset", "缺少预置点名称")
                 photo = self.camera.capture(req.preset_point, req.camera)
-                if self.settings.app["save_raw_image"]:
+                if self.settings.app["save_raw_image"] or os.getenv("INSPECTION_KEEP_PHOTOS") == "true":
                     folder = (
                         self.settings.data
                         / "images"
@@ -72,7 +74,9 @@ class Inspection:
                         / req.task_id
                     )
                     folder.mkdir(parents=True, exist_ok=True)
-                    (folder / f"{req.request_id}_raw.jpg").write_bytes(photo)
+                    path = folder / f"{req.request_id}_raw.jpg"
+                    path.write_bytes(photo)
+                    reply["raw_image"] = str(path.relative_to(self.settings.data))
                 image = rotate(photo, self.rotation.get(req.preset_point, 0))
                 payload_vision = {
                     "action": "inspect",

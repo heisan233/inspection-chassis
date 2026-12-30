@@ -79,6 +79,31 @@ class PlanHostTests(unittest.TestCase):
         self.assertEqual(self.command("release")["state"], "released")
         self.session.close.assert_called_once()
 
+    def test_live_session_stays_owned_until_release(self):
+        self.assertIn("error", self.command("retain"))
+        self.host.allow_retain = True
+        self.session.open.side_effect = self.ready
+        self.command("start", **self.start)
+        self.wait("ready")
+        self.assertIn("error", self.command("retain"))
+        names = self.names[:2]
+        self.command("plan-only", points=names, routes_sha256=self.digest)
+        atomic_write(self.data / "planned.json", json.dumps(dict(
+            mode="planning", state="succeeded", selection=names, cycles=1, completed_cycles=1,
+            map=self.meta, points=[
+                dict(name=x, state="succeeded", action_status=4, path_poses=2, length_m=0.5)
+                for x in names
+            ],
+        )))
+        self.wait("succeeded")
+        self.assertEqual(self.command("retain")["state"], "retained")
+        self.assertIn("error", self.command("retain"))
+        self.assertIn("error", self.host.command("start", "b"*32, **self.start))
+        self.session.close.assert_not_called()
+        self.session.container_alive.side_effect = RuntimeError("导航实例已退出")
+        self.wait("failed")
+        self.session.close.assert_called_once()
+
     def test_wrong_map_fails_before_docker(self):
         self.start["map"] = {}
         self.command("start", **self.start)

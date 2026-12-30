@@ -1,6 +1,7 @@
-"""独立的静态路线预检。宿主机负责导航容器，manager 只请求规划，不能发车。"""
+"""核对所选地图、预规划路段，并在巡检期间维持导航实例。"""
 
 import math
+from contextlib import contextmanager
 import re
 import threading
 import time
@@ -42,6 +43,11 @@ class PlanRequest:
 
 
 def checked_route(root, request):
+    metadata, digest, selected, _ = read_route(root, request)
+    return metadata, digest, selected
+
+
+def read_route(root, request):
     # 点位与地图必须来自同一轮建图，不能回退到旧场地配置。
     root = root.resolve(strict=True)
     maps = (root / request.run / "mapping" / "maps").resolve(strict=True)
@@ -59,7 +65,7 @@ def checked_route(root, request):
     selected = list(request.points) or names
     if any(name.startswith("-") for name in selected):
         raise ValueError("点位名不能以连字符开头")
-    return metadata, digest, selected
+    return metadata, digest, selected, route
 
 
 def check_ready(ready, metadata, digest):
@@ -145,9 +151,12 @@ class NavigationPlanner:
             cancel.wait(min(0.2, remaining))
             action, fields = "status", {}
 
-    def run(self, task, selection, cancel, step):
+    @contextmanager
+    def session(self, task, selection, cancel, step, *, retain=False, expected=None):
         step(State.SELF_CHECK, f"核对地图与点位 {selection.run}")
         metadata, digest, names = checked_route(self.root, selection)
+        if expected is not None and expected != (metadata, digest, names):
+            raise RuntimeError("巡检点位已改变，请重新选择")
         step(State.LOCALIZING, f"等待定位与 Nav2 {selection.run}")
         try:
             ready = self._wait(
@@ -164,7 +173,48 @@ class NavigationPlanner:
             report = dict(run=selection.run, points=names, lengths_m=lengths, confidence=confidence)
             if result.get("output"):
                 report["output"] = result["output"]
-            return report
+            if not retain:
+                yield report
+                return
+            # 同一容器继续为巡检提供定位和 Nav2，宿主机仍无权直接发送目标。
+            if checked_route(self.root, selection) != (metadata, digest, names):
+                raise RuntimeError("预规划期间地图或预置点已更改")
+            if cancel.is_set():
+                raise Cancelled()
+            reply = self._call(task, "retain")
+            if reply.get("state") != "retained":
+                raise RuntimeError("无法保留已规划的导航实例")
+            with self.heartbeat(task, cancel):
+                yield report
         finally:
             # 即使启动回执丢失也按任务号释放，宿主机只允许清理本任务创建的实例。
             self._wait(task, threading.Event(), "release", "releasing", "released", 45)
+
+    @contextmanager
+    def heartbeat(self, task, cancel):
+        finished = threading.Event()
+        errors = []
+
+        def monitor():
+            while not finished.wait(1):
+                try:
+                    if self._call(task, "status").get("state") != "retained":
+                        raise RuntimeError("导航实例已释放")
+                except Exception as exc:
+                    errors.append(exc)
+                    cancel.set()
+                    return
+
+        worker = threading.Thread(target=monitor, name="navigation-lease")
+        worker.start()
+        try:
+            yield
+        finally:
+            finished.set()
+            worker.join()
+            if errors:
+                raise RuntimeError(f"导航服务失联，已中止任务：{errors[0]}") from errors[0]
+
+    def run(self, task, selection, cancel, step):
+        with self.session(task, selection, cancel, step) as report:
+            return report

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""受限的本机纯规划服务。宿主机拥有容器，manager 只能选择已验证的地图和点位。"""
+"""宿主机按任务号启动、监测和回收导航容器，仅提供规划与资源管理接口。"""
 
 import argparse
 import json
@@ -31,6 +31,7 @@ class Job:
         self.lock = threading.Lock()
         self.snapshot = {"state": "starting"}
         self.names = None
+        self.retained = threading.Event()
         self.last_contact = time.monotonic()
         self.worker = threading.Thread(target=self.work, name=f"plan-{task[:8]}")
 
@@ -45,6 +46,11 @@ class Job:
                 self.release.set()
             elif self.release.is_set() and action != "status":
                 raise ValueError("任务正在释放")
+            elif action == "retain":
+                if self.snapshot["state"] != "succeeded":
+                    raise ValueError("必须先完成本轮纯规划")
+                self.retained.set()
+                self.snapshot = dict(state="retained", output=self.snapshot["output"])
             elif action == "plan-only":
                 if self.snapshot["state"] != "ready" or fields["routes_sha256"] != self.digest:
                     raise ValueError("任务未就绪或点位版本不一致")
@@ -121,7 +127,12 @@ class Job:
                 check_summary(summary, self.metadata, names)
                 self.verify(PlanRequest(self.selection.run, self.names))
                 self.update("succeeded", summary=summary, output=output.name)
-                self.release.wait(15)
+                while not self.release.wait(0.25):
+                    if time.monotonic() - self.last_contact > 15:
+                        raise TimeoutError("规划后 manager 心跳超时")
+                    if self.retained.is_set():
+                        session.container_alive()
+                        self.release.wait(1)
         except (ValueError, FileNotFoundError) as exc:
             logging.warning("预检 %s 被拒绝：%s", self.task, exc)
             error = str(exc)
@@ -143,15 +154,17 @@ class Job:
 
 
 class PlanHost:
-    # 仅允许这四种操作，禁止传入命令、镜像、容器名及宿主机路径。
+    # 仅允许下列操作，禁止传入命令、镜像、容器名及宿主机路径。
     fields = {
         "start": {"mode", "run", "map", "routes_sha256"},
         "status": set(),
+        "retain": set(),
         "plan-only": {"points", "routes_sha256"},
         "release": set(),
     }
 
-    def __init__(self, root, create_session):
+    def __init__(self, root, create_session, *, allow_retain=False):
+        self.allow_retain = allow_retain
         self.root = Path(root).resolve(strict=True)
         self.create_session = create_session
         self.job = None
@@ -162,6 +175,8 @@ class PlanHost:
         try:
             if not isinstance(action, str) or set(fields) != self.fields.get(action):
                 raise ValueError("操作或参数无效")
+            if action == "retain" and not self.allow_retain:
+                raise ValueError("预检服务未开放巡检占用")
             job = self.job
             if action == "start":
                 if fields["mode"] != "planning":
@@ -198,20 +213,26 @@ def main():
     parser.add_argument("--image", required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--bag", type=Path, help="ROG 离线录包目录")
-    mode.add_argument("--live", action="store_true", help="显式使用实车传感器，仅规划")
+    mode.add_argument("--live", action="store_true", help="使用实车传感器执行路径预检")
+    parser.add_argument("--allow-retain", action="store_true", help="允许 manager 规划后保留实机容器")
     args = parser.parse_args()
+    if args.allow_retain and not args.live:
+        parser.error("回放模式禁止保留实车会话")
     if args.bag:
         args.bag = args.bag.resolve(strict=True)
         if not (args.bag / "metadata.yaml").is_file():
             parser.error("录包缺少 metadata.yaml")
     elif os.uname().machine != "aarch64":
         parser.error("实车模式仅支持 ARM64 宿主机")
+    if len(os.fsencode(args.socket)) >= 108:
+        parser.error("Unix 套接字路径过长，请使用短的专用目录")
     if not args.socket.is_absolute() or args.socket.exists():
         parser.error("请使用独立、未占用的绝对套接字路径")
     if args.socket.parent.exists() and args.socket.parent.stat().st_mode & 0o022:
         parser.error("请在专用且不可被其他用户写入的目录内创建套接字")
     os.umask(0o077)
-    host = PlanHost(args.root, lambda *job: DockerSession(*job, args.image, args.bag))
+    host = PlanHost(args.root, lambda *job: DockerSession(*job, args.image, args.bag),
+                    allow_retain=args.allow_retain)
     closing = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: closing.set())

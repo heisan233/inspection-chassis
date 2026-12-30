@@ -7,7 +7,7 @@ class ControlClient:
         self.timeout = settings.app["control_timeout_ms"]
 
     def ready(self):
-        request(self.endpoint, {"action": "health"}, 10000)
+        return request(self.endpoint, {"action": "health"}, 10000)
 
     def self_test(self, task):
         request(self.endpoint, {"action": "hardware_self_test", "task_id": task}, self.timeout)

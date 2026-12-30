@@ -23,15 +23,21 @@ class Storage:
             if not folder.is_relative_to(self.root.resolve()):
                 raise ValueError("上次任务记录路径无效")
             if not (folder / "summary.json").exists():
-                write_json(
-                    folder / "summary.json", {"state": "INTERRUPTED", "task_id": folder.name}
-                )
+                summary = dict(state="INTERRUPTED", task_id=folder.name)
+                progress = folder / "progress.json"
+                if progress.is_file():
+                    snapshot = json.loads(progress.read_text())
+                    if snapshot.get("task_id") != folder.name:
+                        raise ValueError("上次巡检进度与任务号不匹配")
+                    summary.update(route=snapshot["route"], records=snapshot["records"])
+                write_json(folder / "summary.json", summary)
             self.marker.unlink()
 
     def begin(self, task, point, cycles):
         self.folder = self.root / datetime.now().strftime("%Y%m%d") / task
         self.folder.mkdir(parents=True)
         self.records = []
+        self.metadata = {}
         write_json(
             self.folder / "task.json",
             dict(
@@ -62,9 +68,20 @@ class Storage:
                 file=str(path.relative_to(self.folder)),
                 count=len(reply.get("data", [])),
                 error=reply.get("error"),
+                artifacts=reply.get("artifacts", {}),
+                raw_image=reply.get("raw_image"),
                 readings=checked,
             )
         )
+
+    def record(self, entry):
+        self.records.append(entry)
+        self.checkpoint()
+
+    def checkpoint(self):
+        write_json(self.folder / "progress.json", dict(
+            task_id=self.folder.name, route=self.metadata, records=self.records,
+        ))
 
     def finish(self, state, detail):
         write_json(
@@ -75,6 +92,7 @@ class Storage:
                 message=detail,
                 finished=datetime.now().isoformat(),
                 records=self.records,
+                route=self.metadata,
             ),
         )
         self.marker.unlink()

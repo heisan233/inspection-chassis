@@ -68,3 +68,35 @@ class CameraTest(unittest.TestCase):
             bytes([255, 1, 0, code, 0, 100, code + 101]) for code in (0x59, 0x5B, 0x5D)
         ]
         self.assertEqual(self.camera.self_test(), [1, 1, 1])
+
+    @patch("inspection_control.camera.devices.time.sleep")
+    def test_slow_start_retries_query_not_reset(self, sleep):
+        self.camera.port.read.side_effect = [b"", b""] + [
+            bytes([255, 1, 0, cmd, 0, 100, cmd + 101]) for cmd in (0x59, 0x5B, 0x5D)
+        ]
+        self.assertEqual(self.camera.self_test(), [1, 1, 1])
+        self.assertEqual([item.args[0][3] for item in self.camera.port.write.call_args_list],
+                         [0x0F, 0x51, 0x51, 0x51, 0x53, 0x55])
+
+    @patch("inspection_control.camera.devices.time.sleep")
+    def test_timeouts_remain_faults(self, sleep):
+        self.camera.port.read.return_value = b""
+        with patch("inspection_control.camera.devices.time.monotonic", side_effect=[0, 40]):
+            with self.assertRaisesRegex(ServiceError, "0x51"):
+                self.camera.self_test()
+
+    @patch("inspection_control.camera.devices.time.sleep")
+    def test_wrong_command_does_not_pass_as_an_angle(self, sleep):
+        def frame(cmd):
+            return bytes([255, 1, 0, cmd, 0, 100, cmd+101])
+
+        self.camera.port.read.side_effect = [frame(0x59), frame(0x59), frame(0x5B), frame(0x5D)]
+        self.assertEqual(self.camera.self_test(), [1, 1, 1])
+        self.assertEqual([item.args[0][3] for item in self.camera.port.write.call_args_list],
+                         [0x0F, 0x51, 0x53, 0x53, 0x55])
+
+    @patch("inspection_control.camera.devices.time.sleep")
+    def test_bad_checksum_never_succeeds(self, sleep):
+        self.camera.port.read.return_value = bytes([255, 1, 0, 0x59, 0, 100, 0])
+        with self.assertRaisesRegex(ServiceError, "0x51"):
+            self.camera.self_test()

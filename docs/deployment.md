@@ -32,7 +32,7 @@
 
 - `NAV_RUN_DIR/mapping/maps/` 只读挂到 `/maps`，需要 `moving.pcd`、`moving.yaml` 及其引用的 `moving.pgm`。每次创建新的 `NAV_OUTPUT_DIR` 挂到 `/results`，ROS 日志位于 `logs/ros-navigation/`。两处目录必须已存在。标准输出可用 `docker compose --profile navigation logs navigation` 查看。检查配置不会验证物理雷达或定位状态。
 - 正式启动前确认底盘停稳、无巡检任务、外部导航和独立建图/导航容器均已退出，核对当前网域与现场控制权。仅在维护窗口内，在上面子 Shell 的配置检查命令之后加入 `docker compose --profile navigation up -d --no-deps --no-build --pull never navigation`。不指定服务名可能同时启动其他服务。确认无任务且底盘停稳后，在相同项目目录执行 `docker compose --profile navigation stop navigation` 和 `docker compose --profile navigation rm -f navigation`，保留宿主机输出。独立脚本和 Compose 共用默认导航容器名，须用各自的方式停止并移除容器。
-- `manager` 仍读取 `config/sites/<SITE_ID>/routes.yaml`。当前深圳路线保留供旧场地测试，尚未绑定新地图。切勿把新图的同名点位直接当作旧路线使用。选图后先核对定位、Nav2 就绪和纯规划结果，确认路线与拍摄预置点后才可进入实车巡检。主程序自动启停导航的接口留待下一阶段。
+- 默认 manager 保留原场地的路线入口。启用[地图巡检覆盖配置](navigation-manager.md)后，manager 读取本轮地图旁的 routes.yaml，并通过宿主机服务按任务启停导航。两种入口分别部署。地图巡检模式下只允许显式选图，保持独立导航和 Compose 导航服务空闲。
 
 ## USB 扬声器
 

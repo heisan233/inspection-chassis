@@ -1,5 +1,6 @@
 """宿主机对单次导航预检的容器操作。所有启动参数由宿主机决定。"""
 
+import fcntl
 import os
 from pathlib import Path
 import re
@@ -42,12 +43,22 @@ class DockerSession:
         self.container = None
         self.console = None
         self.probe = None
+        self.route_lock = None
 
     def open(self):
         if self.recording:
             self.replay()
         else:
             # 复用原脚本的 DDS、实车互斥和资源限制，拒绝接管已运行的容器。
+            path = Path(f"/tmp/inspection-navigation-route-{os.getuid()}.lock")
+            fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+            self.route_lock = os.fdopen(fd, "a")
+            if os.fstat(fd).st_uid != os.getuid():
+                raise RuntimeError("导航锁所属用户异常")
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError("已有键盘或导航任务，拒绝接管") from exc
             env = dict(os.environ, NAV_IMAGE=self.image, NAV_PLAN_CIDFILE=str(self.cidfile),
                        NAV_PLAN_TASK=self.task)
             command(["bash", str(TOOLS / "start_navigation.sh"), str(self.run), "--no-wait"],
@@ -91,15 +102,26 @@ class DockerSession:
             raise RuntimeError("容器 ID 格式无效，拒绝清理")
         return cid
 
-    def running(self):
+    def container_alive(self):
         ids = command(["docker", "ps", "--no-trunc", "--filter", f"id={self.container}",
                        "--format", "{{.ID}}"], self.log, timeout=6)
         if ids != self.container:
             raise RuntimeError("本任务的导航容器提前退出")
+
+    def running(self):
+        self.container_alive()
         if self.probe and self.probe.poll() is not None:
             raise RuntimeError(f"纯规划进程提前退出，请查看 {self.output}/runtime.log")
 
     def close(self):
+        try:
+            self._release_container()
+        finally:
+            if self.route_lock:
+                self.route_lock.close()
+                self.route_lock = None
+
+    def _release_container(self):
         # ID 文件仅由 docker run 在创建实例后写入。绝不按名称关闭其他任务。
         self.container = self.container or self.read_id()
         if self.container:

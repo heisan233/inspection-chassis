@@ -50,5 +50,5 @@ python3 -m services.navigation.host.rog_check \
 ## 资源边界
 
 - 服务按任务号串行处理。取消、异常、终止信号或约 15 秒没有收到 manager 查询时，服务会请求释放本任务资源。清理会同时核对完整容器 ID 与任务标签。无法确认释放时拒绝下一次启动。
-- `--bag` 和 `--live` 必须明确选择其一。ROG 只运行 `--bag`。ARM64 机器的 `--live` 入口会使用现场雷达和宿主机网络，沿用导航启动脚本的互斥检查，尚待单独授权验证。
-- 本轮使用宿主机 Python 的 manager 任务队列。接入常驻 manager 容器时，需要只读挂载建图结果和专用套接字目录并设置 `NAV_PLAN_RESULTS_ROOT` 和 `NAV_PLAN_SOCKET`。套接字按用户限制访问，需核对两端 UID。Docker 控制权由宿主机持有。
+- `--bag` 和 `--live` 必须明确选择其一。ROG 只运行 `--bag`。ARM64 机器的 `--live` 入口会使用现场雷达和宿主机网络，沿用导航启动脚本的互斥检查。
+- Jetson 上的 manager 通过只读套接字目录访问宿主机。manager 预检通过后可按任务号保留该轮容器，结束时释放。参见[地图巡检与原地验收](../../../docs/navigation-manager.md)。

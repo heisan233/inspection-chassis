@@ -64,19 +64,33 @@ class Camera:
         self.port.write(b"\xff" + body + bytes([sum(body) & 255]))
         if expected is not None:
             frame = self.port.read(7)
-            if (
-                len(frame) != 7
-                or frame[:2] != bytes([255, self.address])
-                or frame[3] != expected
-                or sum(frame[1:6]) & 255 != frame[6]
-            ):
-                raise ServiceError("ptz", "云台应答超时或校验失败")
+            if not frame:
+                raise ServiceError("ptz_timeout", f"云台指令 {command:#04x} 未收到应答")
+            if len(frame) != 7 or frame[:2] != bytes([255, self.address]):
+                raise ServiceError("ptz", f"云台指令 {command:#04x} 响应长度或地址错误，收到 {len(frame)} 字节")
+            if frame[3] != expected or sum(frame[1:6]) & 255 != frame[6]:
+                raise ServiceError("ptz_frame", f"云台指令 {command:#04x} 响应异常：{frame.hex()}")
             return int.from_bytes(frame[4:6], "big") / 100
 
     def self_test(self):
         self._command(0x0F)
         time.sleep(30)
-        return [self._command(command, command + 8) for command in (0x51, 0x53, 0x55)]
+        # 部分云台复位超过 30 秒，只重问角度和倍率。绝不重复发送复位指令。
+        deadline = time.monotonic() + 35
+        values = []
+        for command in (0x51, 0x53, 0x55):
+            if values:
+                time.sleep(0.3)
+            for attempt in range(36):
+                try:
+                    values.append(self._command(command, command + 8))
+                    break
+                except ServiceError as exc:
+                    if (exc.kind not in ("ptz_timeout", "ptz_frame") or attempt == 35
+                            or time.monotonic() >= deadline):
+                        raise
+                    time.sleep(1)
+        return values
 
     def capture(self, name, options):
         if name not in self.presets:

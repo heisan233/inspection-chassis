@@ -29,7 +29,7 @@ NORMAL_FEEDBACK_RECOVERY_TIMEOUT = 3.0
 
 
 class LiftNode(Node):
-    def __init__(self, lift, cancel):
+    def __init__(self, lift, cancel, *, drive=True):
         super().__init__("motion_homing_node")
 
         self.lift = lift
@@ -38,7 +38,7 @@ class LiftNode(Node):
             self,
             NavigateToPose,
             "/navigate_to_pose",
-        )
+        ) if drive else None
 
         self.lift_publisher = self.create_publisher(
             Float64MultiArray,
@@ -46,7 +46,8 @@ class LiftNode(Node):
             10,
         )
 
-        init_voice_publisher(self)
+        if drive:
+            init_voice_publisher(self)
 
         self.current_lift_position: float | None = None
         self.joint_state_received = False
@@ -244,6 +245,8 @@ class LiftNode(Node):
 
     def spin(self, seconds):
         rclpy.spin_once(self, timeout_sec=seconds)
+        if getattr(self, "guard", None):
+            self.guard.check()
         if self.cancel.is_set():
             raise Cancelled()
 
