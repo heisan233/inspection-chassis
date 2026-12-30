@@ -104,6 +104,17 @@ class PlanHostTests(unittest.TestCase):
         self.wait("failed")
         self.session.close.assert_called_once()
 
+    def test_deployment_probe_never_takes_ownership(self):
+        self.host.allow_retain = True
+        self.assertEqual(self.command("probe"), dict(
+            task_id=self.task, state="idle", allow_retain=True))
+        self.assertFalse(self.session.mock_calls)
+        self.command("start", **self.start)
+        contact = self.host.job.last_contact
+        self.assertEqual(self.command("probe")["state"], "busy")
+        self.assertEqual(self.host.job.last_contact, contact)
+        self.assertFalse(self.host.job.release.is_set())
+
     def test_wrong_map_fails_before_docker(self):
         self.start["map"] = {}
         self.command("start", **self.start)

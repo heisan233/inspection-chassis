@@ -158,6 +158,7 @@ class PlanHost:
     fields = {
         "start": {"mode", "run", "map", "routes_sha256"},
         "status": set(),
+        "probe": set(),
         "retain": set(),
         "plan-only": {"points", "routes_sha256"},
         "release": set(),
@@ -178,6 +179,10 @@ class PlanHost:
             if action == "retain" and not self.allow_retain:
                 raise ValueError("预检服务未开放巡检占用")
             job = self.job
+            if action == "probe":
+                busy = bool(job and (job.worker.is_alive() or job.snapshot.get("cleanup_failed")))
+                return dict(task_id=task_id, state="busy" if busy else "idle",
+                            allow_retain=self.allow_retain)
             if action == "start":
                 if fields["mode"] != "planning":
                     raise ValueError("只允许纯规划")

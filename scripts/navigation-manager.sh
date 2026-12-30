@@ -92,14 +92,18 @@ SOCKET
     fi
     [[ -S $link && -O $NAV_LINK_DIR && ! -L $NAV_LINK_DIR && $(stat -c %a "$NAV_LINK_DIR") == 700 ]] ||
       die '请先启动宿主机 bridge'
-    python3 -B - "$link" <<'CHECK'
-import socket, sys
-with socket.socket(socket.AF_UNIX) as client:
-    client.settimeout(2)
-    client.connect(sys.argv[1])
-    client.sendall(b'{"action":"status","task_id":"' + b'0' * 32 + b'"}\\n')
-    if not client.recv(4096):
-        raise SystemExit("宿主机 bridge 未应答")
+    PYTHONPATH="$HERE:$HERE/apps/inspection_manager/src" python3 -B - "$link" <<'CHECK'
+import sys
+from uuid import uuid4
+
+from inspection_manager.cli import send
+
+task = uuid4().hex
+status = send(dict(action="probe", task_id=task), path=sys.argv[1])
+if status.get("task_id") != task or status.get("state") != "idle":
+    raise SystemExit("宿主机 bridge 忙碌、版本不匹配或未通过检查")
+if status.get("allow_retain") is not True:
+    raise SystemExit("宿主机未配置地图巡检会话")
 CHECK
     exec 7<"$base/scripts"
     flock -n -x 7 || die "已有模式切换或安装正在进行"
