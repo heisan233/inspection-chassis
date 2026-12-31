@@ -2,6 +2,8 @@
 
 本文适用于巡检机器人 Jetson AGX Orin（ARM64、JetPack 6.2.1、Ubuntu 22.04、ROS 2 Humble）。机器人上的项目根目录为 `/mnt/nvme2t/inspection_chassis`。各项配置的位置见[完整目录与文件说明](project_structure.md)。
 
+整合版请按[地图巡检部署](navigation-manager.md)启动 bridge，使用整合仓库的 `./scripts/mode.sh` 切换模式。下文原部署的基础 Compose 启动命令会覆盖 manager 和 control 的整合设置，原场地的授权和任务示例仅供旧部署参考。
+
 ## 配置新机器人
 
 1. 用 .env.example 在仓库根目录创建私有 .env，限制读取权限。每台机器设置 ROBOT_ID、SITE_ID、ROS_DOMAIN_ID、PTZ_DEVICE、DATA_ROOT（绝对路径）、CAMERA_PASSWORD 和可选 WECHAT_WEBHOOK_URL。不要提交 .env，不要对外分享包含密钥的 Compose 完整渲染输出。
@@ -89,6 +91,8 @@ docker compose --profile tools build robot-dashboard point-collector camera-tool
 | 无法进入调试 | 核对 manager 是否运行。任务仍在执行或暂停时，等待结束或主动取消，确认 `IDLE` 且 `active` 为空。 |
 | 提示仍有工具持锁 | 退出所有采点和调焦终端，再执行 `./scripts/mode.sh inspection`。不要手动删除 `deploy/mode/debug`。 |
 | 状态页启动失败 | 检查 8001 端口、串口映射和旧版服务占用，查看 `docker compose --profile tools logs --tail 100 robot-dashboard`。 |
+| 切回巡检时提示 bridge 不可用或目录不匹配 | 核对项目目录、地图盘和套接字路径。在无活动任务时用同一组环境变量重启 bridge，然后重试。 |
+| 提示已在运行的 manager 版本或权限不符 | 检查任务状态，在维护窗口按[整合部署流程](navigation-manager.md#三核对部署)更新挂载与权限。 |
 | 恢复时健康检查失败 | 查看 `docker compose logs --tail 100 control manager vision`，核对串口、相机网络与视觉服务。排除故障后重试并检查实际状态。 |
 
 ## 操作

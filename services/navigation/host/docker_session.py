@@ -13,6 +13,10 @@ OFFLINE = NAV / "docker" / "arm64"
 PROBE = Path(__file__).with_name("plan_runtime.py")
 
 
+def inspection_mode_root():
+    return Path(os.environ.get("INSPECTION_MODE_ROOT", NAV.parents[1] / "deploy/mode"))
+
+
 def bind(source, target, readonly=True):
     if "," in str(source):
         raise ValueError("挂载目录不能包含逗号")
@@ -44,11 +48,24 @@ class DockerSession:
         self.console = None
         self.probe = None
         self.route_lock = None
+        self.mode_fd = None
+
+    def _lock_inspection_mode(self):
+        # bridge 可在调试期间待命，实车会话与 guard.py 共用模式锁直至容器回收。
+        mode = inspection_mode_root()
+        self.mode_fd = os.open(mode, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(self.mode_fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("正在切换工作模式") from exc
+        if (mode / "debug").exists():
+            raise RuntimeError("调试模式禁止启动巡检导航")
 
     def open(self):
         if self.recording:
             self.replay()
         else:
+            self._lock_inspection_mode()
             # 复用原脚本的 DDS、实车互斥和资源限制，拒绝接管已运行的容器。
             path = Path(f"/tmp/inspection-navigation-route-{os.getuid()}.lock")
             fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
@@ -120,6 +137,9 @@ class DockerSession:
             if self.route_lock:
                 self.route_lock.close()
                 self.route_lock = None
+            if self.mode_fd is not None:
+                os.close(self.mode_fd)
+                self.mode_fd = None
 
     def _release_container(self):
         # ID 文件仅由 docker run 在创建实例后写入。绝不按名称关闭其他任务。

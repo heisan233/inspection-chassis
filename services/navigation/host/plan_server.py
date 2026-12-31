@@ -16,7 +16,7 @@ from inspection_manager.core.planning import (
     PlanRequest, checked_route, check_ready, check_summary,
 )
 from services.navigation.scripts.functions.record_waypoint import atomic_write
-from .docker_session import DockerSession
+from .docker_session import DockerSession, inspection_mode_root
 
 
 class Job:
@@ -182,7 +182,8 @@ class PlanHost:
             if action == "probe":
                 busy = bool(job and (job.worker.is_alive() or job.snapshot.get("cleanup_failed")))
                 return dict(task_id=task_id, state="busy" if busy else "idle",
-                            allow_retain=self.allow_retain)
+                            allow_retain=self.allow_retain, mode_root=str(inspection_mode_root()),
+                            results_root=str(self.root))
             if action == "start":
                 if fields["mode"] != "planning":
                     raise ValueError("只允许纯规划")

@@ -13,7 +13,7 @@ cd /mnt/nvme2t/inspection_chassis
 
 确认任务为 `IDLE`、`active` 为 `null`，机器人已停稳且没有其他导航目标。执行中或暂停中的任务会阻止切换。如需取消任务，先执行 `./scripts/inspection stop`，等待任务结束后再检查状态。
 
-从巡检模式进入调试时，脚本会停止主程序和巡检控制服务，视觉、语音和导航保持原状。按需选择一条命令。
+进入调试时，脚本先确认 manager 空闲并禁止新任务，再停止 manager 和 control。视觉和语音服务保持运行。宿主机 bridge 可继续待命，调试时禁止新建巡检导航会话。按需选择一条命令。
 
 | 用途 | 命令 |
 | --- | --- |
@@ -58,6 +58,8 @@ docker compose run --rm point-collector
 
 ## 恢复巡检
 
+请从整合仓库执行切换，沿用[地图巡检部署](navigation-manager.md#日常切换调试与巡检)的环境设置，确认宿主机 bridge 正在运行。默认恢复纯规划待命。
+
 先停止手动运动，确认底盘和升降机构已停稳，退出采点及调焦命令，再执行以下命令。
 
 ```bash
@@ -65,4 +67,4 @@ docker compose run --rm point-collector
 ./scripts/mode.sh status
 ```
 
-脚本关闭调试服务，依次恢复控制服务和主程序。恢复后进入待命，不会自动发起任务。调试期间重启机器人后也需手动恢复。切换失败时，按[模式切换排查](deployment.md#模式切换排查)处理。
+脚本先检查 bridge、目录和本机镜像，再关闭调试服务，依次重建整合版 control 和 manager，并核对运行权限。恢复后进入待命，不会自动发起任务。调试期间重启机器人后也需手动恢复。切换失败时，按[模式切换排查](deployment.md#模式切换排查)处理。

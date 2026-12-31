@@ -1,4 +1,6 @@
+import fcntl
 import json
+import os
 import tempfile
 import threading
 import time
@@ -107,7 +109,8 @@ class PlanHostTests(unittest.TestCase):
     def test_deployment_probe_never_takes_ownership(self):
         self.host.allow_retain = True
         self.assertEqual(self.command("probe"), dict(
-            task_id=self.task, state="idle", allow_retain=True))
+            task_id=self.task, state="idle", allow_retain=True,
+            mode_root=str(docker_session.inspection_mode_root()), results_root=str(self.root)))
         self.assertFalse(self.session.mock_calls)
         self.command("start", **self.start)
         contact = self.host.job.last_contact
@@ -167,6 +170,39 @@ class PlanHostTests(unittest.TestCase):
         self.host.job.worker.join(2)
         self.assertTrue(self.command("status")["cleanup_failed"])
         self.assertIn("error", self.host.command("start", "b" * 32, **self.start))
+
+    def test_live_bridge_respects_mode_across_switches(self):
+        mode = self.root / "mode"
+        mode.mkdir()
+        marker = mode / "debug"
+        marker.touch()
+        with patch.dict(os.environ, INSPECTION_MODE_ROOT=str(mode)), patch.object(docker_session, "command") as cmd:
+            session = docker_session.DockerSession(self.task, self.root, self.root, "image", None)
+            try:
+                with self.assertRaisesRegex(RuntimeError, "调试模式"):
+                    session.open()
+                cmd.assert_not_called()
+            finally:
+                session.close()
+
+            fd = os.open(mode, os.O_RDONLY | os.O_DIRECTORY)
+            self.addCleanup(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            marker.unlink()
+            try:
+                with self.assertRaisesRegex(RuntimeError, "切换工作模式"):
+                    session.open()
+                cmd.assert_not_called()
+            finally:
+                session.close()
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            try:
+                session._lock_inspection_mode()
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                session.close()
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_label_and_cid_both_required(self):
         session = docker_session.DockerSession(self.task, self.root, self.root, "image", self.root)

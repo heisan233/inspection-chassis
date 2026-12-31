@@ -1,6 +1,6 @@
 # 地图巡检与原地验收
 
-本页从 Jetson 的整合仓库根目录执行。先确认使用的是巡检模式、控制权空闲，建图、键盘控制、单独启动的导航及 RViz 目标发送端均已退出。命令只用现有镜像。部署覆盖文件只在显式指定时生效。
+本页从 Jetson 的整合仓库根目录执行。先确认控制权空闲，建图、键盘控制、单独启动的导航及 RViz 目标发送端均已退出。命令只用现有镜像。整合仓库的模式切换脚本会自动加载地图巡检配置。
 
 ## 一、选图和拍摄配置
 
@@ -62,7 +62,24 @@ bash scripts/navigation-manager.sh install
 bash scripts/navigation-manager.sh status
 ```
 
-`status` 可只读查看现有 manager。其余任务指令只发给带 `inspection.map-manager=true` 标签的整合实例。默认 `planning` 应显示 `route_only=true`、`planner_configured=true`、`enabled=false`、`stationary_enabled=false`。调试和巡检模式切换仍沿用现场管理流程。切换、重建或更新服务后先核对以上字段。普通 Compose 入口不加载本覆盖文件。只在自己的部署目录安装，配置、硬件和输出根目录应指向本次部署，防止两个 manager 同时接管设备或写入同一份 active.json。
+`status` 可只读查看现有 manager。其余任务指令只发给带 `inspection.map-manager=true` 标签的整合实例。默认 `planning` 应显示 `route_only=true`、`planner_configured=true`、`enabled=false`、`stationary_enabled=false`。 切换或更新后核对以上字段。只在自己的部署目录安装，配置、硬件和输出根目录应指向本次部署，防止两个 manager 同时接管设备或写入同一份 active.json。
+
+### 日常切换调试与巡检
+
+从整合仓库运行下列命令。若部署目录与代码目录分开，所有终端和 bridge 用户服务须使用相同的 `INSPECTION_PROJECT_ROOT`、`NAV_RESULTS_ROOT` 和 `NAV_LINK_DIR`。升级后在空闲时重启一次 bridge，使它使用新的模式锁。调试期间可让 bridge 待命，它会拒绝新建实车导航会话。
+
+```bash
+./scripts/mode.sh status
+# 空闲、设备停稳后进入调试。只切模式时改用 debug --tools-only
+./scripts/mode.sh debug
+# 结束手动控制并退出所有临时工具后，在普通终端恢复纯规划待命
+./scripts/mode.sh inspection
+./scripts/mode.sh status
+```
+
+恢复前先检查本机镜像、bridge 空闲状态、模式目录、地图根目录和独立导航占用。恢复时依次重建 control 和 manager，保留 vision 和语音服务。脚本只用本机已有镜像，按任务启动导航容器。调试模式下重启后可以先运行 bridge，再执行上述恢复命令。
+
+默认使用 `planning`。执行前核对终端中的 `NAV_INTEGRATION_MODE` 和 `ENABLE_MOTION`，恢复时不会从上次停止的容器读取授权。若已有 manager 正在运行，`inspection` 只核对版本和权限。出现旧版或权限不符时，先确认任务结束，再按上面的维护流程执行 `install`。直接用基础 Compose 重建 manager 或 control 会丢失整合挂载。
 
 - `NAV_INTEGRATION_MODE=stationary` 另需现场同意并显式传入 `ENABLE_MOTION=true` 才允许部署带升降和云台动作的 control。此时 manager 的 `enabled=false`、`stationary_enabled=true`，不创建底盘导航客户端。
 - `NAV_INTEGRATION_MODE=patrol` 和独立的 `ENABLE_MOTION=true` 同时生效才开放行车巡检。部署到该模式后必须核对底盘操控权、现场路线、制动、急停和人员防护，再单独授权运行。任务结束后在维护窗口恢复默认纯规划权限。
