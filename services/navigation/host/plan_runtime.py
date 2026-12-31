@@ -61,6 +61,8 @@ def serve(node, buffer, simulated):
             raise TimeoutError("未收到点位选择")
         rclpy.spin_once(node, timeout_sec=0.1)
     names = json.loads(request.read_text())
+    if names == {"action": "retain"} and not simulated:
+        return None
     if not isinstance(names, list) or not names or any(
         not isinstance(name, str) or not name or name.startswith("-") for name in names
     ):
@@ -105,7 +107,8 @@ if __name__ == "__main__":
     try:
         # 报告就绪后宿主机会立即回收容器，必须先让 ROS 完成退出。
         summary = main()
-        atomic_write(OUTPUT / "planned.json", summary)
+        if summary is not None:
+            atomic_write(OUTPUT / "planned.json", summary)
     except Exception as error:
         atomic_write(OUTPUT / "failure.json", json.dumps({"error": str(error)}))
         raise

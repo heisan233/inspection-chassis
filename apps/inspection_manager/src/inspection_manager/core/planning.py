@@ -164,26 +164,28 @@ class NavigationPlanner:
                 mode="planning", run=selection.run, map=metadata, routes_sha256=digest,
             )
             confidence = check_ready(ready, metadata, digest)
-            step(State.PLANNING, f"纯规划 {selection.run}，共 {len(names)} 个点")
-            result = self._wait(
-                task, cancel, "plan-only", "planning", "succeeded",
-                len(names) * self.plan_timeout, points=names, routes_sha256=digest,
-            )
-            lengths = check_summary(result.get("summary"), metadata, names)
-            report = dict(run=selection.run, points=names, lengths_m=lengths, confidence=confidence)
-            if result.get("output"):
-                report["output"] = result["output"]
+            report = dict(run=selection.run, points=names, confidence=confidence)
             if not retain:
+                step(State.PLANNING, f"纯规划 {selection.run}，共 {len(names)} 个点")
+                result = self._wait(
+                    task, cancel, "plan-only", "planning", "succeeded",
+                    len(names) * self.plan_timeout, points=names, routes_sha256=digest,
+                )
+                report["lengths_m"] = check_summary(result.get("summary"), metadata, names)
+                if result.get("output"):
+                    report["output"] = result["output"]
                 yield report
                 return
             # 同一容器继续为巡检提供定位和 Nav2，宿主机仍无权直接发送目标。
             if checked_route(self.root, selection) != (metadata, digest, names):
-                raise RuntimeError("预规划期间地图或预置点已更改")
+                raise RuntimeError("启动期间地图或预置点已更改")
             if cancel.is_set():
                 raise Cancelled()
             reply = self._call(task, "retain")
             if reply.get("state") != "retained":
-                raise RuntimeError("无法保留已规划的导航实例")
+                raise RuntimeError("无法保留已就绪的导航实例")
+            if reply.get("output"):
+                report["output"] = reply["output"]
             with self.heartbeat(task, cancel):
                 yield report
         finally:

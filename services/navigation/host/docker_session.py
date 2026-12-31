@@ -45,6 +45,7 @@ class DockerSession:
         self.cidfile = output / "instance.cid"
         self.task = task
         self.container = None
+        self.nav_output = None
         self.console = None
         self.probe = None
         self.route_lock = None
@@ -84,6 +85,15 @@ class DockerSession:
         if not self.container:
             raise RuntimeError("未取得本任务的容器 ID")
         if not self.recording:
+            self.nav_output = command([
+                "docker", "inspect", "--format", '{{index .Config.Labels "inspection.navigation.output-dir"}}',
+                self.container,
+            ], self.log)
+            if (Path(self.nav_output).parent != self.run / "navigation"
+                    or not Path(self.nav_output).name.startswith("nav-")
+                    or Path(self.nav_output).resolve() != Path(self.nav_output)):
+                self.nav_output = None
+                raise RuntimeError("本轮导航日志目录与地图不符")
             self.console = (self.output / "runtime.log").open("w")
             self.probe = subprocess.Popen(
                 ["docker", "exec", "-e", "PYTHONPATH=/plan-tools",
@@ -162,6 +172,11 @@ class DockerSession:
                 time.sleep(0.2)
             else:
                 raise RuntimeError("本轮导航容器仍未释放")
+        if (self.nav_output and Path(self.nav_output).resolve() == Path(self.nav_output)
+                and (Path(self.nav_output) / ".rviz.pid").is_file()):
+            # 只清理该任务输出目录所记录的 RViz，不能影响其他桌面程序。
+            command(["bash", "-c", 'source "$1"; stop_rviz_for_output "$2"',
+                     "rviz", str(TOOLS / "common.sh"), str(self.nav_output)], self.log)
         if self.console:
             try:
                 if self.probe:

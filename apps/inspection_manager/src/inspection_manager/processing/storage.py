@@ -78,6 +78,13 @@ class Storage:
         self.records.append(entry)
         self.checkpoint()
 
+    def archive_cycle(self, cycle):
+        # 长时间循环只在内存中保留当前圈，已完成圈次独立保存。
+        write_json(self.folder / f"cycle-{cycle:06d}.json", dict(
+            task_id=self.folder.name, cycle=cycle, records=self.records,
+        ))
+        self.records.clear()
+
     def checkpoint(self):
         write_json(self.folder / "progress.json", dict(
             task_id=self.folder.name, route=self.metadata, records=self.records,

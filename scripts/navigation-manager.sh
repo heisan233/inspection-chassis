@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # 仅供 Jetson 巡检模式。宿主机持有 Docker，manager 只连接专用套接字。
 set -euo pipefail
+caller=$PWD
 cd -- "$(dirname -- "$0")/.."
 die(){ echo "$*" >&2; exit 1; }
 
 # 停止和查询不依赖地图盘、宿主机 bridge、配置加载或当前工作目录。
 case "${1:-}" in
-  status|stop|pause|resume|plan-only|check-presets|patrol)
+  status|stop|pause|resume|plan-only|patrol|start|--plan-only)
+    if [[ $1 == --plan-only ]]; then set -- plan-only "${@:2}"; fi
     target=$(docker inspect --type container -f '{{.Id}}' inspection-manager)
     if [[ $1 != status ]]; then
       [[ $(docker inspect -f '{{ index .Config.Labels "inspection.map-manager" }}' "$target") == true ]] ||
         die '当前 manager 不属于地图巡检部署，拒绝控制'
     fi
-    exec docker exec "$target" python3 -B -m inspection_manager.cli "$@"
+    case $1 in
+      status|stop|pause|resume) exec docker exec "$target" python3 -B -m inspection_manager.cli "$@" ;;
+    esac
+    source scripts/lib/inspection.sh
+    source scripts/lib/navigation-task.sh
+    submit_task "$@"
+    exit
     ;;
 esac
 
@@ -48,13 +56,13 @@ SOCKET
     export PYTHONPATH="$HERE:$HERE/apps/inspection_manager/src"
     export PYTHONDONTWRITEBYTECODE=1
     exec python3 -B -m services.navigation.host.plan_server \
-      --socket "$link" --root "$NAV_RESULTS_ROOT" --image "$NAV_IMAGE" --live --allow-retain
+      --socket "$link" --root "$NAV_RESULTS_ROOT" --image "$NAV_IMAGE" --live
     ;;
   config|install)
     [[ $# == 1 ]] || die "配置命令不接受巡检参数"
     configure_inspection
     if [[ $1 == config ]]; then
-      printf '配置有效，部署模式 %s，结果根目录 %s\n' "$deploy_mode" "$NAV_RESULTS_ROOT"
+      printf '配置有效，ENABLE_MOTION=%s，结果根目录 %s\n' "$motion_enabled" "$NAV_RESULTS_ROOT"
       exit
     fi
     exec 7<"$base/scripts"
@@ -66,12 +74,11 @@ SOCKET
     if [[ -n "$control_id" && $(docker inspect -f '{{.State.Health.Status}}' "$control_id") != healthy ]];then
       die '控制服务不健康，请先排查硬件'
     fi
-    # 退回纯规划时同步撤销 control 的设备权限，避免残留上次的硬件授权。
     services=(manager)
     if [[ -n $control_id ]]; then
       services=(control manager)
     fi
-    if [[ $deploy_mode != planning && -z $control_id ]]; then
+    if [[ $motion_enabled == true && -z $control_id ]]; then
       die '需先检查巡检模式的 control 和 vision'
     fi
     preflight_inspection "${services[@]}"
@@ -82,6 +89,8 @@ SOCKET
     start_inspection "${services[@]}"
     ;;
   *)
-    echo '用法：bash scripts/navigation-manager.sh bridge|config|install|plan-only|check-presets|patrol|status|pause|resume|stop'
+    echo '用法：bash scripts/navigation-manager.sh bridge|config|install|plan-only|patrol|start|status|pause|resume|stop'
+    echo '用法：plan-only|patrol --run 轮次名或 --map 地图目录 [--point 点名 | --points 点名 ...] [--log-terminal]'
+    echo 'patrol 可加 --circle N（默认 1，0 持续循环），默认不预规划。--plan-only 只规划。'
     exit 1 ;;
 esac

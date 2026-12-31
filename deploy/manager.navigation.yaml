@@ -7,8 +7,6 @@ services:
       NAV_ROUTE_ONLY: "true"
       NAV_PLAN_SOCKET: /nav-link/plan.sock
       NAV_PLAN_RESULTS_ROOT: /nav-input
-      ENABLE_MOTION: "${NAV_MANAGER_MOTION:-false}"
-      ENABLE_STATIONARY_TEST: "${NAV_MANAGER_STATIC:-false}"
       PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - "${INSPECTION_INTEGRATION_ROOT:?}/apps/inspection_manager/src/inspection_manager:/app/inspection_manager:ro"
@@ -32,7 +30,6 @@ services:
           create_host_path: false
   control:
     environment:
-      ENABLE_MOTION: "${NAV_CONTROL_ENABLED:-false}"
       INSPECTION_KEEP_PHOTOS: "true"
     volumes:
       - "${INSPECTION_RESULT_ROOT:?}:/data"

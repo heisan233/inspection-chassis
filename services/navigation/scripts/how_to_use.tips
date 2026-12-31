@@ -173,7 +173,7 @@ bash scripts/start_waypoint_navigation.sh
 # 缺少點位文件的地圖會保留編號並標明無法導航，誤選可重新輸入
 # 默認讀取所選地圖的 mapping/maps/routes.yaml，選完地圖後直接使用文件中的點位
 # 每次啟動都會用選定的地圖重新創建導航容器，等待 ICP 和 Nav2 就緒
-# 默認按點位文件順序預先規劃所有路段，成功後等待你確認
+# 默認按點位文件順序行駛，發車前不做整條路線預規劃
 # 確認現場安全及底盤操控權後輸入 START 發車，其他輸入退出
 # 默認執行一輪，任務完成後導航容器及已開啟的 RViz 會繼續運行
 
@@ -201,12 +201,15 @@ bash scripts/start_waypoint_navigation.sh "$RUN" --cycles 0
 # 跳過發車前的純規劃，仍需輸入 START 確認實車導航
 bash scripts/start_waypoint_navigation.sh "$RUN" --no-plan
 
+# --map 目錄     可指定建圖總目錄或其 mapping/maps
+# --point 名稱   指定單點，與 --points 二選一
+# --circle N    與 --cycles N 相同
 # --cycles N     實車總輪數，默認 1。0 表示持續運行，取消或失敗即停止
 # --routes       默認 routes.yaml，可傳相對於 mapping/maps 的文件名或絕對路徑
 #                點位文件須與所選地圖匹配，實車導航時使用與純規劃相同的 --routes
 # --points       指定點名和順序，默認使用所選文件的全部點位
-# --plan         開啟發車前純規劃（默認）
-# --no-plan      關閉發車前純規劃
+# --plan         開啟發車前純規劃
+# --no-plan      關閉發車前純規劃（默認）
 # --plan-only    只做純規劃。多輪會額外驗證末點至首點的路段一次
 # --rviz / --no-rviz  控制 RViz，默認根據圖形環境自動選擇
 # --pcd / --yaml 兩個入口都能指定地圖文件名，默認 moving.pcd 及 moving.yaml
@@ -259,7 +262,7 @@ docker ps
 # 默認配置位於 scripts/functions/config.env
 # 自訂配置內的相對目錄以倉庫根目錄為基準，命令行路徑以終端當前目錄為基準。
 # NAV_WAYPOINT_RUN=          留空時列出地圖供選擇，填入場地建圖結果總目錄可固定地圖
-# NAV_WAYPOINT_PLAN=true     默認開啟純規劃
+# NAV_WAYPOINT_PLAN=false    默認關閉發車前純規劃
 # NAV_WAYPOINT_CYCLES=1      默認執行一輪
 # 命令行優先於自定義配置，配置保存在一份 Bash 環境文件中
 

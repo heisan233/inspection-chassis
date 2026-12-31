@@ -12,7 +12,7 @@
 | [架构与接口](docs/architecture.md) | 查看[容器化服务清单](docs/architecture.md#容器化服务清单)、端口、任务流程与数据存放位置 |
 | [完整目录与文件说明](docs/project_structure.md) | 查找源码、脚本、配置和部署文件 |
 
-**日常巡检**从整合仓库根目录执行 `./scripts/mode.sh status`。按[地图巡检说明](docs/navigation-manager.md)启动宿主机接口并核对地图。[切回巡检模式](docs/tools.md#恢复巡检)后默认纯规划待命，任务需手动发起。
+**日常巡检**从整合仓库根目录执行 `./scripts/mode.sh status`。按[地图巡检说明](docs/navigation-manager.md)启动宿主机接口并核对地图。[切回巡检模式](docs/tools.md#恢复巡检)后由 manager 等待任务指令，按需选择纯规划或正式巡检。
 
 ## [Tools 现场调试工具](docs/tools.md)
 

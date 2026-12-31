@@ -27,24 +27,21 @@ link="$NAV_LINK_DIR/plan.sock"
 configure_inspection() {
     [[ $NAV_LINK_DIR == /* && ${#link} -lt 106 ]] || die '请使用短的绝对套接字目录'
     [[ -d "$NAV_RESULTS_ROOT" ]] || die '导航结果根目录无效'
-    deploy_mode="${NAV_INTEGRATION_MODE:-planning}"
-    export NAV_MANAGER_MOTION=false NAV_MANAGER_STATIC=false NAV_CONTROL_ENABLED=false
-    case "$deploy_mode" in
-      planning) ;;
-      stationary) export NAV_MANAGER_STATIC=true ;;
-      patrol) export NAV_MANAGER_MOTION=true ;;
-      *) die '模式仅支持 planning、stationary、patrol' ;;
-    esac
-    if [[ $deploy_mode != planning ]]; then
-      [[ ${ENABLE_MOTION:-false} == true ]] || die '请核对所选模式并显式授权设备动作'
-      export NAV_CONTROL_ENABLED=true
-    fi
     test -f "$base/compose.yaml"
     require_mode_root
     test -f "$INSPECTION_MODE_ROOT/guard.py"
     test -r "$INSPECTION_CONFIG_ROOT/defaults/app.yaml"
     test -r "$INSPECTION_DDS_ROOT/fastdds_udp_only.xml"
     compose config -q
+    # 继承同事原有的 Compose 硬件授权（含项目 .env），两项服务必须一致。
+    motion_enabled=$(compose config --format json | python3 -c '
+import json, sys
+services = json.load(sys.stdin)["services"]
+values = {services[name]["environment"]["ENABLE_MOTION"] for name in ("control", "manager")}
+if len(values) != 1 or not values <= {"true", "false"}:
+    raise SystemExit("请核对 manager 和 control 的 ENABLE_MOTION")
+print(values.pop())
+')
 }
 
 require_bridge() {
@@ -84,7 +81,7 @@ preflight_inspection() {
     active=$(docker ps -q --filter "name=^/$NAV_NAVIGATION_CONTAINER$" --filter "name=^/$NAV_MAPPING_CONTAINER$")
     [[ -z $active ]] ||
       die '请先结束当前建图或导航任务'
-    if [[ $deploy_mode != planning ]]; then
+    if [[ $motion_enabled == true ]]; then
       local vision_id
       vision_id=$(compose ps -q vision)
       [[ -n $vision_id && $(docker inspect -f '{{.State.Health.Status}}' "$vision_id") == healthy ]] ||
@@ -94,24 +91,23 @@ preflight_inspection() {
 }
 
 verify_control() {
-    compose exec -T control python -B - "$NAV_CONTROL_ENABLED" <<'CONTROL'
+    compose exec -T control python -B - "$motion_enabled" <<'CONTROL'
 import sys
 from common.protocols import request
 health = request("tcp://127.0.0.1:8091", {"action": "health"}, 10000)
 if health.get("camera_enabled") != (sys.argv[1] == "true"):
-    raise SystemExit("control 运行权限与所选模式不一致")
+    raise SystemExit("control 运行权限与 ENABLE_MOTION 不一致")
 CONTROL
 }
 
 verify_manager() {
-    compose exec -T manager python3 -B - "$NAV_MANAGER_MOTION" "$NAV_MANAGER_STATIC" <<'VERIFY'
+    compose exec -T manager python3 -B - "$motion_enabled" <<'VERIFY'
 import sys
 from inspection_manager.cli import send
 status = send(dict(action="status"))
 if not (status.get("route_only") and status.get("planner_configured") and
-        status.get("enabled") == (sys.argv[1] == "true") and
-        status.get("stationary_enabled") == (sys.argv[2] == "true")):
-    raise SystemExit("manager 运行权限与所选模式不一致")
+        status.get("enabled") == (sys.argv[1] == "true")):
+    raise SystemExit("manager 运行权限与 ENABLE_MOTION 不一致")
 VERIFY
 }
 

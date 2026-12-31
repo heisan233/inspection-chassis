@@ -58,7 +58,7 @@ docker compose run --rm point-collector
 
 ## 恢复巡检
 
-请从整合仓库执行切换，沿用[地图巡检部署](navigation-manager.md#日常切换调试与巡检)的环境设置，确认宿主机 bridge 正在运行。默认恢复纯规划待命。
+请从整合仓库执行切换，沿用[地图巡检部署](navigation-manager.md#日常切换调试与巡检)的环境设置，确认宿主机 bridge 正在运行。恢复后由 manager 等待任务指令，沿用项目原有的硬件权限配置。
 
 先停止手动运动，确认底盘和升降机构已停稳，退出采点及调焦命令，再执行以下命令。
 

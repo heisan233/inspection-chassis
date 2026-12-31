@@ -1,4 +1,4 @@
-"""选择地图、预检和逐点执行共用任务号。原地联调只执行拍摄工序。"""
+"""manager 在同一个导航会话中按采点顺序或指定顺序完成巡检。"""
 
 from dataclasses import dataclass
 
@@ -10,11 +10,7 @@ from .state_machine import State
 @dataclass(frozen=True)
 class PatrolRequest:
     selection: PlanRequest
-    stationary: bool
-
-    @property
-    def mode(self):
-        return "stationary" if self.stationary else "patrol"
+    cycles: int = 1
 
     def execute(self, manager, task, report):
         scheduler = manager.scheduler
@@ -24,8 +20,6 @@ class PatrolRequest:
         indexed = {item.name: item for item in points}
         chosen = [indexed[name] for name in names]
         report["preset_count"] = sum(len(point.presets) for point in chosen)
-        if self.stationary and not report["preset_count"]:
-            raise ValueError("所选点位均未配置拍摄预置点")
         report.update(points=names, routes_sha256=digest, map=metadata)
         storage = scheduler.storage
         storage.metadata = report
@@ -39,6 +33,6 @@ class PatrolRequest:
             storage.checkpoint()
             manager.step(State.SELF_CHECK, "检查底盘静止和硬件状态")
             try:
-                scheduler.run_route(task, chosen, manager.step, stationary=self.stationary)
+                scheduler.run_route(task, chosen, manager.step, cycles=self.cycles)
             finally:
                 scheduler.motion.end_route(report)

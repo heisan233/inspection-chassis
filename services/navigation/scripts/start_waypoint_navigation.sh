@@ -4,10 +4,12 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/functions/waypoint_common.sh"
 usage() {
   cat <<'HELP'
 用法：bash scripts/start_waypoint_navigation.sh [建图结果总目录] [选项]
-  --cycles N             实车总轮数（默认 1，0 持续至取消或失败）
+  --map 目录             同位置参数，指定建图结果目录或其 mapping/maps
+  --point 名称           只导航至该点，与 --points 二选一
+  --circle N / --cycles N  实车总轮数（默认 1，0 持续至取消或失败）
   --routes 文件          默认读取地图目录的 routes.yaml，可指定相对地图目录的文件名或绝对路径
   --points 名称 ...      按指定顺序巡检，省略则使用点位文件顺序
-  --plan / --no-plan     发车前是否逐段预规划（默认开启）
+  --plan / --no-plan     发车前是否逐段预规划（默认关闭）
   --plan-only            只规划，不发送导航目标
   --rviz / --no-rviz     是否启用 RViz（默认按图形环境选择）
   --pcd 文件 --yaml 文件 指定配套地图文件名（默认 moving.pcd、moving.yaml）
@@ -30,11 +32,20 @@ routes=routes.yaml
 while (( $# )); do
   case "$1" in
     -h|--help) usage; exit 0 ;;
-    --cycles) [[ $# -ge 2 ]] || fail '--cycles 需要总轮数。'; cycles=$2; shift 2 ;;
+    --circle|--cycles)
+      [[ $# -ge 2 && -z ${explicit_cycles:-} ]] || fail '请指定一次总轮数。'
+      cycles=$2; explicit_cycles=true; shift 2 ;;
     --routes)
       [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || fail '--routes 需要点位文件。'
       routes=$2; shift 2 ;;
+    --map)
+      [[ $# -ge 2 && -n "$2" && "$2" != -* && -z ${explicit_run:-} ]] || fail '请指定唯一的地图目录。'
+      run=${2%/}; run=${run%/mapping/maps}; explicit_run=true; shift 2 ;;
+    --point)
+      [[ $# -ge 2 && -n "$2" && "$2" != -* && ${#points[@]} == 0 ]] || fail '--point 需要唯一点名。'
+      points=("$2"); shift 2 ;;
     --points)
+      (( ${#points[@]} == 0 )) || fail '只能指定一组点名。'
       shift
       [[ $# -gt 0 && "$1" != -* ]] || fail '--points 需要至少一个点名。'
       while (( $# )) && [[ "$1" != -* ]]; do points+=("$1"); shift; done ;;

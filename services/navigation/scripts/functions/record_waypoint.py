@@ -233,11 +233,6 @@ def ros_node(name, ros_args):
 
 
 def current_pose(node, buffer, max_age):
-    return pose_sample(node, buffer, max_age)[0]
-
-
-def pose_sample(node, buffer, max_age):
-    """时间戳和位姿取自同一帧，便于到点复核剔除重复反馈。"""
     from rclpy.time import Time
     from tf2_ros import TransformException
 
@@ -254,7 +249,7 @@ def pose_sample(node, buffer, max_age):
         "orientation": {key: getattr(transform.transform.rotation, key) for key in ORIENTATION_FIELDS},
     }
     validate_pose(pose)
-    return pose, stamp.nanoseconds
+    return pose
 
 
 def wait_pose(rclpy, node, buffer, max_age, timeout):

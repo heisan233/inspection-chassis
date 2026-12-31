@@ -275,6 +275,28 @@ class PlanningTests(unittest.TestCase):
             self.plan()
         self.assertEqual(self.host.calls[-1], "release")
 
+    def test_map_patrol_cli_aliases(self):
+        for flag in ("--circle", "--cycles"):
+            self.assertEqual(cli.parse_request([
+                "patrol", "--run", self.run, "--point", "point1", flag, "0"]),
+                dict(action="patrol", run=self.run, point="point1", cycles=0))
+        self.assertEqual(cli.parse_request(["patrol", "--run", self.run])["cycles"], 1)
+        with patch("sys.stderr"):
+            for invalid in (["--point", "point1", "--points", "point2"], ["--cir", "0"]):
+                with self.assertRaises(SystemExit):
+                    cli.parse_request(["patrol", "--run", self.run, *invalid])
+
+    def test_map_manager_preserves_colleague_single_point_entry(self):
+        manager = TaskManager(Mock(), [], self.cancel, enabled=True,
+                              planner=self.planner, route_only=True)
+        for fields in (dict(cycles=-1), dict(cycles=True), dict(point="p", points=["q"])):
+            with self.assertRaises(ValueError):
+                manager.command("patrol", run=self.run, **fields)
+        manager.command("start", run=self.run, point="point2", cycles=0)
+        self.assertEqual(manager.job[1].selection.points, ("point2",))
+        self.assertEqual(manager.job[1].cycles, 0)
+        manager.close()
+
     def test_cli_plan_request(self):
         args = ["inspection", "plan-only", "--run", self.run, "--points", "point3", "point1"]
         with (

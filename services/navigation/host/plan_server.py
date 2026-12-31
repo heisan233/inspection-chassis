@@ -47,8 +47,8 @@ class Job:
             elif self.release.is_set() and action != "status":
                 raise ValueError("任务正在释放")
             elif action == "retain":
-                if self.snapshot["state"] != "succeeded":
-                    raise ValueError("必须先完成本轮纯规划")
+                if self.snapshot["state"] != "ready":
+                    raise ValueError("请等待定位就绪后再申请使用导航实例")
                 self.retained.set()
                 self.snapshot = dict(state="retained", output=self.snapshot["output"])
             elif action == "plan-only":
@@ -112,27 +112,33 @@ class Job:
             self.verify(self.selection)
             ready.update(map=self.metadata, routes_sha256=self.digest)
             check_ready(ready, self.metadata, self.digest)
-            self.update("ready", **ready)
+            self.update("ready", output=output.name, **ready)
             while not self.release.wait(0.05):
-                if self.names:
+                if self.names or self.retained.is_set():
                     break
                 if time.monotonic() - self.last_contact > 15:
                     raise TimeoutError("manager 未选择点位")
             if self.release.is_set():
                 return
-            names = self.verify(PlanRequest(self.selection.run, self.names))
-            atomic_write(data / "selection.json", json.dumps(names))
-            summary = self.wait_file(session, data / "planned.json")
-            if summary is not None:
+            if self.retained.is_set():
+                # 实车由 manager 逐个发送目标。通知探针退出，不调用路径规划脚本。
+                atomic_write(data / "selection.json", json.dumps({"action": "retain"}))
+            else:
+                chosen = PlanRequest(self.selection.run, self.names)
+                names = self.verify(chosen)
+                atomic_write(data / "selection.json", json.dumps(names))
+                summary = self.wait_file(session, data / "planned.json")
+                if summary is None:
+                    return
                 check_summary(summary, self.metadata, names)
-                self.verify(PlanRequest(self.selection.run, self.names))
+                self.verify(chosen)
                 self.update("succeeded", summary=summary, output=output.name)
-                while not self.release.wait(0.25):
-                    if time.monotonic() - self.last_contact > 15:
-                        raise TimeoutError("规划后 manager 心跳超时")
-                    if self.retained.is_set():
-                        session.container_alive()
-                        self.release.wait(1)
+            while not self.release.wait(0.25):
+                if time.monotonic() - self.last_contact > 15:
+                    raise TimeoutError("manager 心跳超时")
+                if self.retained.is_set():
+                    session.container_alive()
+                    self.release.wait(1)
         except (ValueError, FileNotFoundError) as exc:
             logging.warning("预检 %s 被拒绝：%s", self.task, exc)
             error = str(exc)
@@ -186,7 +192,7 @@ class PlanHost:
                             results_root=str(self.root))
             if action == "start":
                 if fields["mode"] != "planning":
-                    raise ValueError("只允许纯规划")
+                    raise ValueError("启动接口只负责定位，纯规划需另行请求")
                 if job and (job.worker.is_alive() or job.snapshot.get("cleanup_failed")):
                     raise ValueError("已有任务或上轮资源尚未释放")
                 self.job = Job(task_id, fields, self.root, self.create_session)
@@ -220,10 +226,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--bag", type=Path, help="ROG 离线录包目录")
     mode.add_argument("--live", action="store_true", help="使用实车传感器执行路径预检")
-    parser.add_argument("--allow-retain", action="store_true", help="允许 manager 规划后保留实机容器")
     args = parser.parse_args()
-    if args.allow_retain and not args.live:
-        parser.error("回放模式禁止保留实车会话")
     if args.bag:
         args.bag = args.bag.resolve(strict=True)
         if not (args.bag / "metadata.yaml").is_file():
@@ -238,7 +241,7 @@ def main():
         parser.error("请在专用且不可被其他用户写入的目录内创建套接字")
     os.umask(0o077)
     host = PlanHost(args.root, lambda *job: DockerSession(*job, args.image, args.bag),
-                    allow_retain=args.allow_retain)
+                    allow_retain=args.live)
     closing = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: closing.set())

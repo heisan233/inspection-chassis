@@ -42,22 +42,30 @@ def send(payload, path=ADDRESS):
             return json.loads(response.readline())
 
 
-def main():
-    parser = argparse.ArgumentParser()
+def parse_request(argv=None):
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     actions = parser.add_subparsers(dest="action", required=True)
-    start = actions.add_parser("start")
+    start = actions.add_parser("start", allow_abbrev=False)
     start.add_argument("--point")
-    start.add_argument("--cycles", type=int, default=1)
-    plan = actions.add_parser("plan-only", help="仅检查定位和路径，不执行巡检")
-    static = actions.add_parser("check-presets", help="原地联调升降、云台、抓图及识别，禁止行车")
-    patrol = actions.add_parser("patrol", help="选图规划后逐点巡检，需要单独授权实车运动")
-    for mode in (plan, static, patrol):
-        mode.add_argument("--run", required=True, help="建图结果目录名，不含父目录")
-        mode.add_argument("--points", nargs="+", help="按指定点名处理，省略则按采集顺序")
+    start.add_argument("--cycles", "--circle", type=int, default=1)
+    start.add_argument("--run")
+    plan = actions.add_parser("plan-only", allow_abbrev=False, help="仅计算路径，不执行巡检")
+    patrol = actions.add_parser("patrol", allow_abbrev=False, help="定位后逐点巡检")
+    for task in (plan, patrol):
+        task.add_argument("--run", required=True, help="建图结果目录名")
+        selection = task.add_mutually_exclusive_group()
+        selection.add_argument("--point", help="只处理一个点")
+        selection.add_argument("--points", nargs="+", help="按指定顺序执行，默认按采点顺序")
+    patrol.add_argument("--circle", "--cycles", dest="cycles", type=int, default=1,
+                        help="实车总圈数，默认 1，0 持续到停止")
     for name in ("stop", "status", "pause", "resume", "prepare-debug"):
         actions.add_parser(name)
+    return {key: value for key, value in vars(parser.parse_args(argv)).items() if value is not None}
+
+
+def main():
     try:
-        reply = send(vars(parser.parse_args()))
+        reply = send(parse_request())
     except OSError as exc:
         raise SystemExit(f"任务管理程序不可用: {exc}") from exc
     print(json.dumps(reply, ensure_ascii=False, indent=2))

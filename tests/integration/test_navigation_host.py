@@ -87,18 +87,14 @@ class PlanHostTests(unittest.TestCase):
         self.session.open.side_effect = self.ready
         self.command("start", **self.start)
         self.wait("ready")
-        self.assertIn("error", self.command("retain"))
-        names = self.names[:2]
-        self.command("plan-only", points=names, routes_sha256=self.digest)
-        atomic_write(self.data / "planned.json", json.dumps(dict(
-            mode="planning", state="succeeded", selection=names, cycles=1, completed_cycles=1,
-            map=self.meta, points=[
-                dict(name=x, state="succeeded", action_status=4, path_poses=2, length_m=0.5)
-                for x in names
-            ],
-        )))
-        self.wait("succeeded")
         self.assertEqual(self.command("retain")["state"], "retained")
+        self.assertIn("error", self.command("plan-only", points=self.names, routes_sha256=self.digest))
+        until = time.monotonic() + 2
+        path = self.data / "selection.json"
+        while not path.exists() and time.monotonic() < until:
+            time.sleep(0.02)
+        self.assertEqual(json.loads(path.read_text()), {"action": "retain"})
+        self.assertFalse((self.data / "planned.json").exists())
         self.assertIn("error", self.command("retain"))
         self.assertIn("error", self.host.command("start", "b"*32, **self.start))
         self.session.close.assert_not_called()

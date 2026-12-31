@@ -49,8 +49,7 @@ class Scheduler:
             if not arrived:
                 raise RuntimeError("本轮所有导航点均不可达")
 
-    def run_route(self, task, points, step, *, stationary):
-        """原地仅复用采集顺序，绝不将模拟到点写成实车到达。"""
+    def run_route(self, task, points, step, *, cycles):
         motion = self.motion
         travel = self.settings.hardware["lift"]["travel"]
         health = self.control.ready()
@@ -61,64 +60,69 @@ class Scheduler:
             missing = required.difference(health["presets"])
             if missing:
                 raise ValueError(f"相机缺少预置点：{', '.join(sorted(missing))}")
-        motion.preflight(stationary)
+        motion.preflight()
         step(State.SELF_CHECK, "检查原地状态与升降反馈")
         motion.require_stopped()
         motion.home()
         step(State.SELF_CHECK, "检查云台与相机")
         motion.require_stopped()
         self.control.self_test(task)
-        for point in points:
-            name = point.name
-            step(State.LIFTING, f"{name} 行驶高度")
-            motion.require_stopped()
-            motion.move(travel)
-            step(State.SELF_CHECK, f"{name} 核对停稳状态")
-            motion.require_stopped()
-            if stationary:
-                self.storage.record(dict(point=name, arrival="stationary_test"))
-            else:
-                step(State.NAVIGATING, name)
-                self.visit(point, step)
-            for preset in point.presets:
-                self.inspect(task, name, preset, f"{name} {preset.name}", step,
-                             stationary=stationary)
+        self.storage.metadata.update(completed_cycles=0, skipped_points=0)
+        cycle = 0
+        while cycles == 0 or cycle < cycles:
+            cycle += 1
+            self.storage.metadata["cycle"] = cycle
+            for point in points:
+                detail = f"第{cycle}圈 {point.name}"
+                step(State.LIFTING, f"{detail} 行驶高度")
+                self.storage.check_space()
+                motion.require_stopped()
+                motion.move(travel)
+                if not self.visit(point, step, cycle):
+                    logger.warning("导航失败，跳过本点拍摄，继续下一点：%s", detail)
+                    continue
+                for preset in point.presets:
+                    self.inspect(task, point.name, preset, f"{detail} {preset.name}", step,
+                                 cycle=cycle)
+            self.storage.metadata["completed_cycles"] = cycle
+            if cycles != 1:
+                self.storage.archive_cycle(cycle)
+            self.storage.checkpoint()
         step(State.LIFTING, "巡检结束，恢复行驶高度")
         motion.require_stopped()
         motion.move(travel)
 
-    def visit(self, point, step):
-        # 到点后等待里程计停稳，并独立检查连续的地图位姿。
-        entry = dict(point=point.name, arrival="pending", goal=point.model_dump(exclude={"presets"}))
+    def visit(self, point, step, cycle):
+        entry = dict(point=point.name, cycle=cycle, arrival="pending", goal=point.model_dump(exclude={"presets"}))
         try:
             while True:
-                step(State.NAVIGATING, point.name)
+                step(State.NAVIGATING, f"第{cycle}圈 {point.name}")
                 self.motion.require_stopped()
-                if self.motion.navigate(point, self.settings.app["navigation_timeout_s"]):
-                    break
+                success = self.motion.navigate(point, self.settings.app["navigation_timeout_s"])
+                self.motion.require_stopped()
+                if success:
+                    entry["arrival"] = "succeeded"
+                    return True
                 if not self.motion.pause_event.is_set():
-                    raise RuntimeError(f"{point.name} 导航未成功，取消后续点位")
-            self.motion.require_stopped()
-            self.motion.check_arrival(point, entry)
-            entry["arrival"] = "verified"
+                    entry.update(arrival="failed", error="navigation")
+                    return False
         except Exception as exc:
             entry.update(arrival="interrupted", error=str(exc) or type(exc).__name__)
             raise
         finally:
+            if entry["arrival"] == "failed":
+                self.storage.metadata["skipped_points"] += 1
             self.storage.record(entry)
 
-    def inspect(self, task, point, preset, detail, step, *, stationary=None):
+    def inspect(self, task, point, preset, detail, step, *, cycle=None):
         self.storage.check_space()
         step(State.LIFTING, detail)
-        if stationary is not None:
+        if cycle is not None:
             self.motion.require_stopped()
         self.motion.move(preset.lift_height)
         step(State.INSPECTING, detail)
-        if stationary is not None:
+        if cycle is not None:
             self.motion.require_stopped()
-            if not stationary:
-                self.motion.check_arrival_pose()
-            self.motion.check_height(preset.lift_height)
         request_id = uuid4().hex
         try:
             reply = self.control.inspect(task, request_id, preset)
@@ -127,22 +131,26 @@ class Scheduler:
             if exc.raw_image:
                 failure["raw_image"] = exc.raw_image
             self.storage.save(point, preset.name, request_id, failure, [])
+            if cycle is not None:
+                self.storage.records[-1]["cycle"] = cycle
+                self.storage.checkpoint()
             raise
         checked = filter_and_check_data(preset.name, reply["data"], self.thresholds)
         self.storage.save(point, preset.name, request_id, reply, checked)
         step(State.PROCESSING, detail)
         logger.info("task=%s request=%s %s 读数=%s", task, request_id, detail, reply["data"])
-        if stationary is not None:
+        if cycle is not None:
+            self.storage.records[-1]["cycle"] = cycle
             values = [x.get("value") for x in reply["data"]]
             identified = any(v is not None for v in values)
             self.storage.records[-1]["recognition"] = "已返回读数" if identified else "未识别"
             if not identified:
                 self.storage.records[-1]["reason"] = "未检测到仪表" if not values else "未读到有效数值"
-            self.storage.records[-1]["notification_suppressed"] = stationary or not identified
+            self.storage.records[-1]["notification_suppressed"] = not identified
             self.storage.records[-1]["height_m"] = preset.lift_height
             self.storage.checkpoint()
             self.motion.require_stopped()
-        if checked and not stationary and (stationary is None or identified):
+        if checked and (cycle is None or identified):
             step(State.NOTIFYING, detail)
             for send in (lambda items: self.notify(preset.name, items), self.motion.speak):
                 try:

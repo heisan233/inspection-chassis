@@ -1,4 +1,4 @@
-# 地图巡检与原地验收
+# manager 地图巡检使用说明
 
 本页从 Jetson 的整合仓库根目录执行。先确认控制权空闲，建图、键盘控制、单独启动的导航及 RViz 目标发送端均已退出。命令只用现有镜像。整合仓库的模式切换脚本会自动加载地图巡检配置。
 
@@ -14,7 +14,7 @@ ls -lh "$MAPS"/{moving.pcd,moving.pgm,moving.yaml,routes.yaml}
 bash scripts/navigation-manager.sh config
 ```
 
-`RUN` 是建图轮次目录名。点位按地图旁 `routes.yaml` 的 `navigation_points` 顺序选取，或用 `--points point2 point4` 指定顺序。不要传入路径、重复点、旧场地的路线或来自其他轮次的同名文件。服务核对地图摘要、路线摘要、点名及位姿，预检结束后再次核对版本。保留整份采点文件的地图元数据、位置及四元数，在对应点的 `presets` 中维护拍摄工序。示例仅展示点位中的一个字段。
+`RUN` 是建图轮次目录名。点位按地图旁 `routes.yaml` 的 `navigation_points` 顺序选取，或用 `--points point2 point4` 指定顺序。可以用 `--map` 传入该轮目录或其 `mapping/maps`。同时传入 `--run` 和 `--map` 时，两者须指向同一轮。服务核对地图摘要、路线摘要、点名及位姿，定位完成后再次核对版本。保留整份采点文件的地图元数据、位置及四元数，在对应点的 `presets` 中维护拍摄工序。示例仅展示点位中的一个字段。
 
 ```yaml
 presets:
@@ -52,7 +52,7 @@ journalctl --user -u "$UNIT" -n 40
 
 ## 三、核对部署
 
-`config` 只校验配置，`install` 会替换运行中的服务，限正式切换维护窗口。复用已有的 vision 和镜像。现场已有 control 服务时，同步更新 control 和 manager 的挂载及权限。默认 planning 关闭两端动作权限，缺少 control 时仅安装纯规划 manager。使用 `--no-build --pull never`。部署前检查磁盘余量、私有环境文件、当前工作模式、图像保存目录、急停与服务状态。
+`config` 只校验配置，`install` 会替换运行中的服务，限正式切换维护窗口。复用已有的 vision 和镜像。现场已有 control 服务时，同步更新 control 和 manager 的挂载及权限。底盘和相机沿用原 Compose 配置中的硬件授权。使用 `--no-build --pull never`。部署前检查磁盘余量、私有环境文件、当前工作模式、图像保存目录、急停与服务状态。
 
 ```bash
 bash scripts/navigation-manager.sh status
@@ -62,7 +62,7 @@ bash scripts/navigation-manager.sh install
 bash scripts/navigation-manager.sh status
 ```
 
-`status` 可只读查看现有 manager。其余任务指令只发给带 `inspection.map-manager=true` 标签的整合实例。默认 `planning` 应显示 `route_only=true`、`planner_configured=true`、`enabled=false`、`stationary_enabled=false`。 切换或更新后核对以上字段。只在自己的部署目录安装，配置、硬件和输出根目录应指向本次部署，防止两个 manager 同时接管设备或写入同一份 active.json。
+`status` 可只读查看现有 manager。其余任务指令只发给带 `inspection.map-manager=true` 标签的整合实例。应看到 `route_only=true`、`planner_configured=true`，`enabled` 反映实际部署的硬件授权。只在自己的部署目录安装，配置、硬件和输出根目录应指向本次部署，防止两个 manager 同时接管设备或写入同一份 active.json。
 
 ### 日常切换调试与巡检
 
@@ -72,37 +72,49 @@ bash scripts/navigation-manager.sh status
 ./scripts/mode.sh status
 # 空闲、设备停稳后进入调试。只切模式时改用 debug --tools-only
 ./scripts/mode.sh debug
-# 结束手动控制并退出所有临时工具后，在普通终端恢复纯规划待命
+# 结束手动控制并退出所有临时工具后，在普通终端恢复巡检待命
 ./scripts/mode.sh inspection
 ./scripts/mode.sh status
 ```
 
 恢复前先检查本机镜像、bridge 空闲状态、模式目录、地图根目录和独立导航占用。恢复时依次重建 control 和 manager，保留 vision 和语音服务。脚本只用本机已有镜像，按任务启动导航容器。调试模式下重启后可以先运行 bridge，再执行上述恢复命令。
 
-默认使用 `planning`。执行前核对终端中的 `NAV_INTEGRATION_MODE` 和 `ENABLE_MOTION`，恢复时不会从上次停止的容器读取授权。若已有 manager 正在运行，`inspection` 只核对版本和权限。出现旧版或权限不符时，先确认任务结束，再按上面的维护流程执行 `install`。直接用基础 Compose 重建 manager 或 control 会丢失整合挂载。
+整机只切换调试和巡检。manager 和 control 继承原项目的 `ENABLE_MOTION`，默认关闭。安装前执行 `bash scripts/navigation-manager.sh config` 核对 Compose 实际值。现场已授权行车的部署可在原项目 .env 中配置 `ENABLE_MOTION=true`。更改部署权限后，在停机维护时执行 `install` 并用 `status` 检查 `enabled`。执行任务时直接选择命令，无需为规划和行驶反复重建 manager。旧版 bridge 需先在空闲时停止并更新。
 
-- `NAV_INTEGRATION_MODE=stationary` 另需现场同意并显式传入 `ENABLE_MOTION=true` 才允许部署带升降和云台动作的 control。此时 manager 的 `enabled=false`、`stationary_enabled=true`，不创建底盘导航客户端。
-- `NAV_INTEGRATION_MODE=patrol` 和独立的 `ENABLE_MOTION=true` 同时生效才开放行车巡检。部署到该模式后必须核对底盘操控权、现场路线、制动、急停和人员防护，再单独授权运行。任务结束后在维护窗口恢复默认纯规划权限。
+## 四、选点及执行任务
 
-## 四、依次验收
-
-先运行纯规划。该命令只使用雷达、定位、Nav2 路径计算，跳过升降、相机、识别和推送。收到 accepted 代表任务已入队；使用 status 核对该任务号的最终结果。
+可以单独验证纯规划。该命令只使用雷达、定位、Nav2 路径计算，跳过升降、相机、识别和推送。收到 accepted 代表任务已入队；使用 status 核对该任务号的最终结果。
 
 ```bash
 bash scripts/navigation-manager.sh plan-only --run "$RUN" --points point1 point2 point3 point4
 bash scripts/navigation-manager.sh status
 ```
 
-等待 `active` 为空，并核对 `last.task_id`、`last.state=COMPLETED`、`last.confidence` 和 `last.lengths_m`。任务已释放本轮容器。每次执行均重新定位并规划。若定位低于 0.80、TF 过期、任一路段不可达或地图版本变化，终止本轮任务。确认控制权前勿手动发送 Nav2 目标或键盘指令。
+等待 `active` 为空，并核对 `last.task_id`、`last.state=COMPLETED`、`last.confidence` 和 `last.lengths_m`。纯规划结束后即释放本轮导航容器。若定位低于 0.80、TF 过期、任一路段不可达或地图版本变化，终止本轮任务。确认控制权前勿手动发送 Nav2 目标或键盘指令。
 
-原地验收仅在已单独授权的 stationary 部署中执行。此命令会执行全程升降自检、云台复位、分高度拍摄与识别。先确认上方、四周和云台转动空间、现场急停人员及底盘静止。所有点位沿用同一个物理位置，记录标记为 stationary_test，不代表到达四个目标。若规划失败、无拍摄配置、控制服务未启用或缺预置点，终止后续操作。
+### 正式巡检
+
+`patrol` 会直接启动实车任务。执行前确认路线、制动、急停、升降及云台周边空间和现场控制权。在底盘桌面终端提交后自动打开本轮 RViz，任务结束时回收。使用 SSH 时尝试读取同一用户已登录的 systemd 图形会话。无图形会话时跳过 RViz，`--log-terminal` 在当前终端显示日志。桌面安装了 x-terminal-emulator 时该参数另开日志窗口。
 
 ```bash
-bash scripts/navigation-manager.sh check-presets --run "$RUN"
-bash scripts/navigation-manager.sh status
+# 以下每次只选一条，等待上一项完全结束。
+# 单点，默认一圈
+bash scripts/navigation-manager.sh patrol --run "$RUN" --point point1 --log-terminal
+
+# 默认按 routes.yaml 全部点位走一圈
+bash scripts/navigation-manager.sh patrol --map "$MAPS"
+
+# 自定义顺序，运行三圈
+bash scripts/navigation-manager.sh patrol --run "$RUN" --points point1 point3 --circle 3
+
+# 无限循环，须另开终端运行 stop 才主动结束
+bash scripts/navigation-manager.sh patrol --run "$RUN" --circle 0
 ```
 
-实车验收限另行授权的 patrol 模式。任务名为 `patrol`，接收与纯规划相同的轮次和点位参数，执行一次。manager 完成预规划后保留本次定位与 Nav2，核对行驶高度，逐点发送目标。到点停稳后和升降完成后各复核三帧不同时间的位姿，连续满足平面误差 ≤0.08 m、偏航误差 ≤0.15 rad 才继续。目标失败、姿态超限、相机异常或关键反馈丢失均中断后续点。末点恢复行驶高度。
+- `--point` 与 `--points` 二选一。省略时按采集顺序运行。`--circle` 和 `--cycles` 同义。每圈末点直接衔接下一圈首点，有限圈数以末点结束。
+- manager 请求 bridge 加载所选地图，确认 ICP、TF 和 Nav2 就绪后逐点发出 NavigateToPose。任务首次执行时做一次硬件和云台自检，跨圈复用导航容器。正式巡检跳过整条路线的预规划，Nav2 仍负责各段路径的实时计算。
+- 以 Nav2 成功回执判定到点。停稳后按点位预置点升降、拍照、识别及保存。升降机保留原控制器的运动反馈和行驶高度检查。Nav2 拒绝、终止失败或超时后确认本目标已结束并停稳时，记录失败、跳过本点拍摄并继续。停止请求、目标状态未知、定位失效、设备故障和通信中断仍结束任务。
+- bridge 只管理导航容器及定位会话，manager 复用 Nav2 接口调度目标。独立导航脚本和 manager 使用相同的点名及圈数语义，同一时刻只由一端派发目标。通过旧入口 `start --run "$RUN" --point point1` 也可执行指定点巡检。
 
 ## 五、暂停、停止与结果
 
@@ -117,6 +129,7 @@ bash scripts/navigation-manager.sh stop
 
 定位和纯规划阶段仅支持停止。行驶中暂停会请求取消本任务的目标，待确认终止且停稳后才允许继续，再次处理当前点。升降、串口等待或拍照调用可能需要等当前操作结束。stop 是软件取消，存在硬件响应时间，紧急情况使用实体急停。故障后先核对升降高度、底盘状态和控制权。
 
-- 规划记录在 `$NAV_RESULTS_ROOT/$RUN/navigation/plan-时间-任务号/`，其中 `data/ready.json`、`data/selection.json` 和 `data/planned.json` 对应定位、点位顺序和路径。查看 `host.log`、`runtime.log` 及本轮 `nav-*/logs/` 排查启动或规划问题。
+- 终端日志来自 `$INSPECTION_RESULT_ROOT/logs/manager/app.log` 和本次 `nav-*/logs/navigation-stack.log`。底盘桌面 RViz 的日志位于同目录的 `rviz.log`。关闭日志终端不会取消任务。
+- 定位会话记录在 `$NAV_RESULTS_ROOT/$RUN/navigation/plan-时间-任务号/`，其中 `data/ready.json`、`data/selection.json` 和 `data/planned.json` 对应定位、点位顺序和路径。实车任务的 selection.json 表示保留导航容器，只有纯规划才产生 planned.json。查看 `host.log`、`runtime.log` 及本轮 `nav-*/logs/` 排查启动或规划问题。
 - 拍摄任务在宿主机 `data/results/YYYYMMDD/<任务号>/`。按顺序查看 `task.json`、`progress.json`、`summary.json`，以及每个预置点下的请求结果。覆盖配置启用原图存档，`raw_image` 和 `artifacts` 记录图片及视觉输出位置。原图位于 `data/images/YYYYMMDD/<任务号>/`。自定义数据根目录时需核对 control 与 vision 的图像目录是否相同。
-- 原地测试抑制播报和消息通知。无表计或读数为空时记录“未识别”，保留图片并继续。接口超时和设备错误单独记录。任务完成只表明流程完成，须检查每个预置点的实际读数。异常重启时已写入的进度保留，任务标为 INTERRUPTED，需人工复核后重新选图。
+- 多圈任务按圈保存 `cycle-000001.json` 等文件，`summary.json` 的 `route` 记录完整圈数和跳过的点数，`records` 保存当前圈记录。单圈任务直接查看 `summary.json`。无读数时保留原图并标记未识别，识别结果需结合现场仪表核对。

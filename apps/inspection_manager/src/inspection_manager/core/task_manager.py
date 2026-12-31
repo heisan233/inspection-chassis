@@ -10,8 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class TaskManager:
-    def __init__(self, scheduler, points, cancel, enabled=False, *, planner=None, stationary=False, route_only=False):
-        self.stationary = stationary and not enabled
+    def __init__(self, scheduler, points, cancel, enabled=False, *, planner=None, route_only=False):
         self.route_only = route_only
         self.pause_event = threading.Event()
         self.planner = planner
@@ -29,7 +28,9 @@ class TaskManager:
 
     def command(self, action, point=None, cycles=1, *, run=None, points=None):
         with self.lock:
-            if action not in ("plan-only", "check-presets", "patrol") and (run is not None or points is not None):
+            if action == "start" and self.route_only:
+                action = "patrol"
+            if action not in ("plan-only", "patrol") and (run is not None or points is not None):
                 raise ValueError("此命令不支持指定地图或点位列表")
             if action == "status":
                 return dict(
@@ -39,7 +40,6 @@ class TaskManager:
                     route_only=self.route_only,
                     planner_configured=self.planner is not None,
                     enabled=self.enabled,
-                    stationary_enabled=self.stationary,
                     active=self.job[0] if self.job else None,
                     pause_requested=self.paused,
                     stop_requested=self.cancel.is_set(),
@@ -47,32 +47,34 @@ class TaskManager:
             if action == "prepare-debug":
                 if self.job or self.state != State.IDLE:
                     raise ValueError("巡检任务尚未结束，拒绝切换")
-                self.enabled = self.stationary = False
+                self.enabled = False
                 self.planner = None
                 self.route_only = True
                 return {"accepted": action}
-            if action in ("plan-only", "check-presets", "patrol"):
+            if action in ("plan-only", "patrol"):
                 if self.planner is None:
-                    raise ValueError("纯规划接口未配置")
+                    raise ValueError("地图导航接口未配置")
                 if self.job or self.closing:
                     raise ValueError("已有任务或服务正在退出")
-                if point is not None or type(cycles) is not int or cycles != 1:
-                    raise ValueError("纯规划只接受建图轮次和点位列表，限一轮")
+                if point is not None:
+                    if points is not None:
+                        raise ValueError("--point 和 --points 只能使用一个")
+                    points = [point]
+                if type(cycles) is not int or cycles < 0:
+                    raise ValueError("圈数必须为非负整数")
+                if action == "plan-only" and cycles != 1:
+                    raise ValueError("纯规划只执行一次")
                 selection = PlanRequest.parse(run, points)
-                if action == "check-presets" and not self.stationary:
-                    raise ValueError("未授权原地联调")
-                if action == "patrol" and not (self.route_only and self.enabled):
-                    raise ValueError("未授权地图巡检运动")
-                if action != "plan-only":
-                    selection = PatrolRequest(selection, stationary=action == "check-presets")
-                self.job = (uuid4().hex, selection, 1)
+                if action == "patrol":
+                    if not (self.route_only and self.enabled):
+                        raise ValueError("未授权地图巡检运动，请检查原有 ENABLE_MOTION 配置")
+                    selection = PatrolRequest(selection, cycles)
+                self.job = (uuid4().hex, selection, cycles)
                 self.cancel.clear()
                 self.state = State.SELF_CHECK
                 self.lock.notify_all()
                 return {"accepted": self.job[0]}
             if action == "start":
-                if self.route_only or self.stationary:
-                    raise ValueError("整合服务禁止使用旧场地路线，请显式选择地图")
                 if not self.enabled or self.closing:
                     raise ValueError("未授权运动或服务正在退出")
                 if self.job:
@@ -93,7 +95,7 @@ class TaskManager:
                 raise ValueError("纯规划仅支持停止，不支持暂停或继续")
             if (action == "pause" and isinstance(self.job[1], PatrolRequest)
                     and self.state in (State.LOCALIZING, State.PLANNING)):
-                raise ValueError("定位和纯规划阶段可停止，预检结束后可暂停")
+                raise ValueError("定位和纯规划阶段可停止，定位就绪后可暂停")
             if action == "stop":
                 self.cancel.set()
             if action == "resume" and isinstance(self.job[1], PatrolRequest) and self.state != State.PAUSED:
@@ -137,13 +139,14 @@ class TaskManager:
             try:
                 if isinstance(points, PatrolRequest):
                     storage = self.scheduler.storage
-                    storage.begin(task, None, 1)
+                    names = points.selection.points
+                    storage.begin(task, names[0] if len(names) == 1 else None, cycles)
                     began = True
-                    report.update(mode=points.mode, run=points.selection.run)
+                    report.update(action="patrol", run=points.selection.run, cycles=cycles)
                     points.execute(self, task, report)
                 elif isinstance(points, PlanRequest):
                     # 纯规划跳过整机自检、升降回零、拍摄和实车任务存储。
-                    report = dict(mode="planning", run=points.run)
+                    report = dict(action="plan-only", run=points.run)
                     report.update(self.planner.run(task, points, self.cancel, self.step))
                 else:
                     storage = self.scheduler.storage
@@ -162,7 +165,7 @@ class TaskManager:
                 except Exception as exc:
                     result, message = State.ERROR, str(exc)
                     logger.exception("任务汇总写入失败")
-                    self.enabled = self.stationary = False
+                    self.enabled = False
             with self.lock:
                 if began and isinstance(points, PatrolRequest):
                     report["result_folder"] = str(storage.folder.relative_to(storage.root))

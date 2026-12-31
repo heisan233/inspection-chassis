@@ -29,7 +29,6 @@ def wait(node, future, deadline, cancellable=True):
 
 class RosMotion(MotionNode):
     guard = None
-    destination = None
 
     def ready(self):
         if self.nav_client is None:
@@ -40,16 +39,10 @@ class RosMotion(MotionNode):
         if not success:
             raise RuntimeError(message)
 
-    def preflight(self, stationary):
-        if stationary == self.drive_enabled:
-            raise RuntimeError("设备授权与巡检模式不一致")
-        self.guard = BaseWatch(self.cancel, stationary)
+    def preflight(self):
+        self.guard = BaseWatch(self.cancel)
         self.require_stopped()
-        if not stationary and not self.nav_client.wait_for_server(timeout_sec=3):
-            raise RuntimeError("导航服务未就绪")
-        success, message = self.wait_for_lift_chain_ready()
-        if not success:
-            raise RuntimeError(message)
+        self.ready()
 
     def require_stopped(self):
         self.guard.stopped()
@@ -60,22 +53,8 @@ class RosMotion(MotionNode):
             watch.close()
             report["odometry"] = dict(samples=watch.samples, max_displacement_m=watch.max_shift,
                                       max_rotation_rad=watch.max_turn, fault=watch.fault)
-            if watch.stationary:
-                report["odometry"]["max_command_m_s"], report["odometry"]["max_command_rad_s"] = (
-                    watch.command_peaks
-                )
             if watch.fault:
                 raise RuntimeError(watch.fault)
-
-    def check_arrival(self, point, entry):
-        self.destination = point
-        self.guard.measure(point, entry, self.xy_limit, self.yaw_limit)
-        self.goal_detail = entry
-
-    def check_arrival_pose(self):
-        post_lift = {}
-        self.goal_detail.setdefault("before_photo", []).append(post_lift)
-        self.guard.measure(self.destination, post_lift, self.xy_limit, self.yaw_limit)
 
     def check_height(self, target):
         if (not self.wait_for_fresh_joint_feedback(stable_count=3)
@@ -90,8 +69,6 @@ class RosMotion(MotionNode):
         if not self.drive_enabled or self.nav_client is None:
             raise RuntimeError("底盘未授权，拒绝发送导航目标")
         if self.guard:
-            if self.guard.stationary:
-                raise RuntimeError("原地测试禁止行车")
             self.guard.check()
             if self.pause_event.is_set():
                 return False
@@ -130,10 +107,12 @@ class RosMotion(MotionNode):
                 GoalStatus.STATUS_ABORTED,
             ):
                 raise RuntimeError("未确认导航终止，请检查底盘")
-            if isinstance(exc, PauseGoal):
+            if isinstance(exc, (PauseGoal, TimeoutError)) and not self.cancel.is_set():
                 self.require_stopped()
-                return False
+                return outcome.status == GoalStatus.STATUS_SUCCEEDED
             raise
+        if outcome.status not in (GoalStatus.STATUS_ABORTED, GoalStatus.STATUS_SUCCEEDED):
+            raise RuntimeError("导航已被取消或结果未知，停止派发")
         return outcome.status == GoalStatus.STATUS_SUCCEEDED
 
     def speak(self, readings):
